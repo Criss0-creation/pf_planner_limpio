@@ -78,6 +78,9 @@ def importar_lote_ejercicios(df) -> int:
 
         if item["nombre"]:
             registros.append(item)
+    sb.table("ejercicios").insert(registros).execute()
+    return len(registros)
+
 # --- PERFILES / ATLETAS ---
 def obtener_perfiles():
     sb = get_supabase()
