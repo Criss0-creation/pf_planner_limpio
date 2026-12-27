@@ -115,3 +115,58 @@ def crear_plan(perfil_id: int, nombre_plan: str, modelo="Ondulante"):
 
     sb.table("ejercicios").insert(registros).execute()
     return len(registros)
+
+# --- SESIONES SEMANALES DENTRO DE CADA PLAN ---
+def obtener_sesiones_plan(plan_id: int):
+    sb = get_supabase()
+    res = (
+        sb.table("sesiones_plan")
+        .select("*")
+        .eq("plan_id", int(plan_id))
+        .order("semana")
+        .order("id")
+        .execute()
+    )
+    return res.data
+
+def agregar_ejercicio_sesion(plan_id, semana, dia, ejercicio, series, reps, carga="", rpe_rir="", notas=""):
+    sb = get_supabase()
+    return sb.table("sesiones_plan").insert({
+        "plan_id": int(plan_id),
+        "semana": int(semana),
+        "dia": dia,
+        "ejercicio": ejercicio.strip(),
+        "series": int(series),
+        "reps": str(reps).strip(),
+        "carga": str(carga).strip(),
+        "rpe_rir": str(rpe_rir).strip(),
+        "notas": str(notas).strip()
+    }).execute()
+
+def eliminar_ejercicio_sesion(sesion_id: int):
+    sb = get_supabase()
+    return sb.table("sesiones_plan").delete().eq("id", int(sesion_id)).execute()
+
+# --- REGISTRO HISTÓRICO DE 1RM POR ATLETA ---
+def obtener_registros_1rm(perfil_id: int):
+    sb = get_supabase()
+    res = (
+        sb.table("registros_1rm")
+        .select("*")
+        .eq("perfil_id", int(perfil_id))
+        .order("fecha", desc=True)
+        .order("id", desc=True)
+        .execute()
+    )
+    return res.data
+
+def guardar_registro_1rm(perfil_id, ejercicio, peso, reps, rm_estimado):
+    sb = get_supabase()
+    return sb.table("registros_1rm").insert({
+        "perfil_id": int(perfil_id),
+        "ejercicio": ejercicio.strip(),
+        "peso": float(peso),
+        "reps": int(reps),
+        "rm_estimado": round(float(rm_estimado), 1)
+    }).execute()
+
