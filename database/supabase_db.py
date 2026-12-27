@@ -2,6 +2,8 @@ import streamlit as st
 import pandas as pd
 from supabase import create_client, Client
 import time
+import re
+
 
 @st.cache_resource
 def get_supabase() -> Client:
@@ -164,4 +166,25 @@ def guardar_registro_1rm(perfil_id, ejercicio, peso, reps, rm_estimado):
         "reps": int(reps),
         "rm_estimado": round(float(rm_estimado), 1)
     }).execute()
+
+def subir_imagen_ejercicio(archivo_bytes: bytes, nombre_archivo: str, bucket: str = "ejercicios") -> str:
+    """Sube una imagen a Supabase Storage y devuelve su URL pública."""
+    sb = get_supabase()
+    # Limpia el nombre para evitar caracteres raros o colisiones
+    ext = nombre_archivo.split(".")[-1].lower() if "." in nombre_archivo else "jpg"
+    nombre_limpio = re.sub(r"[^a-zA-Z0-9_-]", "_", nombre_archivo.rsplit(".", 1)[0])
+    ruta = f"ej_{nombre_limpio}_{int(time.time())}.{ext}"
+
+    content_type = "image/png" if ext == "png" else "image/jpeg"
+    sb.storage.from_(bucket).upload(
+        path=ruta,
+        file=archivo_bytes,
+        file_options={"content-type": content_type}
+    )
+    return sb.storage.from_(bucket).get_public_url(ruta)
+
+def actualizar_ejercicio(ej_id: int, datos: dict):
+    """Actualiza los campos indicados de un ejercicio existente en Supabase."""
+    sb = get_supabase()
+    return sb.table("ejercicios").update(datos).eq("id", int(ej_id)).execute()
 
