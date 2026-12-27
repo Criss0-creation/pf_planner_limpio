@@ -3,4 +3,4 @@ openpyxl>=3.1.2
 Pillow>=10.0.0
 streamlit
 pandas
-reportlab
+reportlab>5.2.0
