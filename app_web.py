@@ -51,6 +51,73 @@ tab_bib, tab_imp, tab_exp, tab_1rm = st.tabs([
 # PESTAÑA 1: BIBLIOTECA DE EJERCICIOS
 # ==========================================
 with tab_bib:
+    # --- FORMULARIO MANUAL 1 A 1 CON FOTO ---
+    with st.expander("➕ Agregar nuevo ejercicio (1 a 1)", expanded=False):
+        with st.form("form_nuevo_ejercicio", clear_on_submit=True):
+            nombre = st.text_input("Nombre del ejercicio *", placeholder="Ej: Sentadilla Búlgara")
+            col_c1, col_c2 = st.columns(2)
+            categoria = col_c1.selectbox(
+                "Categoría / Patrón",
+                ["Dominante Rodilla", "Dominante Cadera", "Empuje", "Tracción", "Core", "Pliometría", "Movilidad", "Otro"]
+            )
+            subcategoria = col_c2.text_input("Grupo / Equipamiento", placeholder="Ej: Mancuernas, Barra...")
+            descripcion = st.text_area("Indicaciones / Notas técnicas", placeholder="Mantener tronco erguido...")
+            foto = st.file_uploader("Foto o referencia (opcional)", type=["png", "jpg", "jpeg"])
+
+            guardar = st.form_submit_button("💾 Guardar ejercicio", type="primary")
+
+            if guardar:
+                if not nombre.strip():
+                    st.warning("El nombre del ejercicio es obligatorio.")
+                else:
+                    ruta_img = ""
+                    if foto is not None:
+                        os.makedirs(db.ASSETS_EJERCICIOS_DIR, exist_ok=True)
+                        nombre_archivo = f"{nombre.strip().replace(' ', '_')}_{foto.name}"
+                        ruta_img = os.path.join(db.ASSETS_EJERCICIOS_DIR, nombre_archivo)
+                        with open(ruta_img, "wb") as f:
+                            f.write(foto.getbuffer())
+
+                    try:
+                        conn = db.get_connection()
+                        cursor = conn.cursor()
+                        # Detectar columnas reales de la tabla 'ejercicios'
+                        cursor.execute("PRAGMA table_info(ejercicios);")
+                        cols_tabla = [fila[1] for fila in cursor.fetchall()]
+
+                        datos_posibles = {
+                            "nombre": nombre.strip(),
+                            "categoria": categoria,
+                            "patron": categoria,
+                            "grupo_muscular": subcategoria.strip(),
+                            "equipamiento": subcategoria.strip(),
+                            "descripcion": descripcion.strip(),
+                            "notas": descripcion.strip(),
+                            "imagen": ruta_img,
+                            "ruta_imagen": ruta_img,
+                        }
+
+                        # Filtrar solo las columnas que existen en tu BD
+                        cols_insertar = [c for c in datos_posibles if c in cols_tabla]
+                        vals_insertar = [datos_posibles[c] for c in cols_insertar]
+
+                        placeholders = ", ".join(["?"] * len(cols_insertar))
+                        columnas_sql = ", ".join(cols_insertar)
+
+                        cursor.execute(
+                            f"INSERT INTO ejercicios ({columnas_sql}) VALUES ({placeholders})",
+                            vals_insertar
+                        )
+                        conn.commit()
+                        conn.close()
+                        st.success(f"Ejercicio '{nombre.strip()}' guardado correctamente.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error al guardar el ejercicio: {e}")
+
+    st.divider()
+
+    # --- LISTADO Y BUSCADOR DE EJERCICIOS ---
     try:
         conn = db.get_connection()
         df_ej = pd.read_sql_query("SELECT * FROM ejercicios", conn)
@@ -76,7 +143,7 @@ with tab_bib:
             st.caption(f"Mostrando {len(df_mostrar)} de {len(df_ej)} ejercicios")
             st.dataframe(df_mostrar, use_container_width=True, hide_index=True)
         else:
-            st.info("Tu biblioteca está vacía. Ve a **📥 Importar** para cargar tu Excel o CSV.")
+            st.info("Tu biblioteca está vacía. Usa el botón **➕ Agregar nuevo ejercicio** arriba o ve a **📥 Importar**.")
     except Exception as e:
         st.error(f"No se pudo leer la tabla 'ejercicios': {e}")
 
