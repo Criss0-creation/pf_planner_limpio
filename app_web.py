@@ -2,8 +2,9 @@ import streamlit as st
 import pandas as pd
 import os
 import database.db_manager as db
+import core.exportador_pdf as pdf_exp
 
-# 1. Configuración optimizada para móvil (barra lateral colapsada por defecto)
+# 1. Configuración optimizada para móvil
 st.set_page_config(
     page_title="PF Mensual",
     page_icon="🏋️",
@@ -11,7 +12,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# 2. Estilos ligeros para apariencia de app móvil más limpia
+# 2. Estilos ligeros para apariencia de app móvil
 st.markdown("""
     <style>
         .block-container {
@@ -20,28 +21,28 @@ st.markdown("""
             padding-left: 1rem;
             padding-right: 1rem;
         }
-        /* Botones más cómodos para tocar en pantalla táctil */
         .stButton > button, .stDownloadButton > button {
             width: 100%;
             border-radius: 10px;
             font-weight: 600;
             padding: 0.6rem 1rem;
         }
-        /* Oculta el pie de página de Streamlit */
         footer {visibility: hidden;}
         #MainMenu {visibility: hidden;}
     </style>
 """, unsafe_allow_html=True)
 
-# 3. Inicializar base de datos
+# 3. Inicializar base de datos y obtener ruta real del archivo .db
 db.inicializar_bd()
+RUTA_DB = os.path.join(db.obtener_ruta_base(), db.DB_FILENAME)
 
-# Encabezado compacto
 st.markdown("## 🏋️ PF Mensual")
 st.caption("Planificador de Entrenamiento — Versión Móvil")
 
-# 4. Navegación por pestañas superiores (ideal para móvil)
-tab_bib, tab_imp, tab_exp = st.tabs(["📚 Biblioteca", "📥 Importar", "📄 Exportar"])
+# 4. Navegación por pestañas superiores
+tab_bib, tab_imp, tab_exp, tab_1rm = st.tabs([
+    "📚 Biblioteca", "📥 Importar", "📄 Exportar", "🧮 1RM"
+])
 
 # ==========================================
 # PESTAÑA 1: BIBLIOTECA DE EJERCICIOS
@@ -53,7 +54,6 @@ with tab_bib:
         conn.close()
 
         if not df_ej.empty:
-            # Métrica rápida
             col1, col2 = st.columns(2)
             col1.metric("Total Ejercicios", len(df_ej))
             if "categoria" in df_ej.columns:
@@ -61,7 +61,7 @@ with tab_bib:
             else:
                 col2.metric("Columnas", len(df_ej.columns))
 
-            busqueda = st.text_input("🔍 Buscar por nombre o categoría", placeholder="Ej: Sentadilla, Empuje...")
+            busqueda = st.text_input("🔍 Buscar ejercicio", placeholder="Ej: Sentadilla, Empuje...")
             if busqueda:
                 mask = df_ej.apply(
                     lambda col: col.astype(str).str.contains(busqueda, case=False, na=False)
@@ -71,26 +71,18 @@ with tab_bib:
                 df_mostrar = df_ej
 
             st.caption(f"Mostrando {len(df_mostrar)} de {len(df_ej)} ejercicios")
-
-            # Vista en tabla compacta adaptable a celular
             st.dataframe(df_mostrar, use_container_width=True, hide_index=True)
-
         else:
-            st.info("Tu biblioteca está vacía. Ve a la pestaña **📥 Importar** para cargar tu Excel o CSV de ejercicios.")
-
+            st.info("Tu biblioteca está vacía. Ve a **📥 Importar** para cargar tu Excel o CSV.")
     except Exception as e:
         st.error(f"No se pudo leer la tabla 'ejercicios': {e}")
-        conn = db.get_connection()
-        tablas = pd.read_sql_query("SELECT name FROM sqlite_master WHERE type='table';", conn)
-        conn.close()
-        st.write("Tablas encontradas en tu BD:", tablas["name"].tolist())
 
 # ==========================================
 # PESTAÑA 2: IMPORTAR EXCEL / CSV
 # ==========================================
 with tab_imp:
     st.markdown("### Carga masiva de ejercicios")
-    st.write("Sube tu archivo `plantilla_ejercicios.xlsx` o `.csv` desde tu teléfono o computador.")
+    st.write("Sube tu archivo `plantilla_ejercicios.xlsx` o `.csv`.")
 
     archivo = st.file_uploader(
         "Seleccionar archivo",
@@ -105,9 +97,8 @@ with tab_imp:
             else:
                 df_prev = pd.read_excel(archivo)
 
-            st.success(f"Archivo listo: **{archivo.name}** ({len(df_prev)} filas detectadas)")
-
-            with st.expander("👁️ Ver vista previa de los datos"):
+            st.success(f"Archivo listo: **{archivo.name}** ({len(df_prev)} filas)")
+            with st.expander("👁️ Ver vista previa"):
                 st.dataframe(df_prev, use_container_width=True, hide_index=True)
 
             if st.button("🚀 Importar a la base de datos", type="primary"):
@@ -127,12 +118,58 @@ with tab_imp:
             st.error(f"No se pudo leer el archivo: {e}")
 
 # ==========================================
-# PESTAÑA 3: EXPORTAR PLANTILLA Y PDF
+# PESTAÑA 3: EXPORTAR PDF Y PLANTILLA EXCEL
 # ==========================================
 with tab_exp:
-    st.markdown("### Plantilla de Excel")
-    st.write("Descarga la plantilla base con el formato exacto para rellenar tus ejercicios.")
+    st.markdown("### Exportar Sesión a PDF")
+    try:
+        conn = db.get_connection()
+        tablas = pd.read_sql_query(
+            "SELECT name FROM sqlite_master WHERE type='table';", conn
+        )["name"].tolist()
 
+        if "sesiones" in tablas:
+            df_ses = pd.read_sql_query("SELECT * FROM sesiones", conn)
+            conn.close()
+
+            if not df_ses.empty:
+                # Detectar columna de ID (usualmente 'id' o 'id_sesion')
+                col_id = "id" if "id" in df_ses.columns else df_ses.columns[0]
+                opciones = df_ses[col_id].tolist()
+
+                id_sel = st.selectbox(
+                    "Selecciona el ID de la sesión",
+                    opciones,
+                    format_func=lambda x: f"Sesión #{x}"
+                )
+
+                if st.button("📄 Generar PDF de la sesión", type="primary"):
+                    ruta_pdf = f"sesion_{id_sel}.pdf"
+                    try:
+                        pdf_exp.exportar_sesion_pdf(RUTA_DB, int(id_sel), ruta_pdf)
+                        with open(ruta_pdf, "rb") as f:
+                            st.download_button(
+                                label=f"⬇️ Descargar sesion_{id_sel}.pdf",
+                                data=f.read(),
+                                file_name=f"sesion_{id_sel}.pdf",
+                                mime="application/pdf"
+                            )
+                        st.success("PDF generado correctamente.")
+                    except Exception as e:
+                        st.error(f"Error al generar el PDF: {e}")
+                    finally:
+                        if os.path.exists(ruta_pdf):
+                            os.remove(ruta_pdf)
+            else:
+                st.info("Aún no hay sesiones creadas en la base de datos.")
+        else:
+            conn.close()
+            st.warning(f"No se encontró la tabla 'sesiones'. Tablas disponibles: {tablas}")
+    except Exception as e:
+        st.error(f"Error al consultar las sesiones: {e}")
+
+    st.divider()
+    st.markdown("### Plantilla de Excel")
     if st.button("📋 Generar plantilla_ejercicios.xlsx"):
         ruta_plantilla = "plantilla_ejercicios.xlsx"
         try:
@@ -140,14 +177,29 @@ with tab_exp:
             with open(ruta_plantilla, "rb") as f:
                 st.download_button(
                     label="⬇️ Descargar Excel",
-                    data=f,
+                    data=f.read(),
                     file_name="plantilla_ejercicios.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary"
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 )
         except Exception as e:
             st.error(f"Error al generar la plantilla: {e}")
 
-    st.divider()
-    st.markdown("### Exportar Sesión a PDF")
-    st.info("Próximo paso: conectar aquí `core/exportador_pdf.py` para descargar las sesiones en PDF directo al celular.")
+# ==========================================
+# PESTAÑA 4: CALCULADORA 1RM (BRZYCKI)
+# ==========================================
+with tab_1rm:
+    st.markdown("### Calculadora rápida de 1RM (Brzycki)")
+    col_p, col_r = st.columns(2)
+    peso = col_p.number_input("Peso (kg)", min_value=0.0, value=60.0, step=2.5)
+    reps = col_r.number_input("Repeticiones (1-15)", min_value=1, max_value=15, value=5, step=1)
+
+    if peso > 0:
+        rm_1 = peso if reps == 1 else peso / (1.0278 - 0.0278 * reps)
+        st.metric("1RM Estimado", f"{rm_1:.1f} kg")
+
+        porcentajes = [95, 90, 85, 80, 75, 70, 65, 60]
+        df_pct = pd.DataFrame({
+            "% 1RM": [f"{p}%" for p in porcentajes],
+            "Carga (kg)": [f"{rm_1 * (p / 100):.1f} kg" for p in porcentajes]
+        })
+        st.dataframe(df_pct, use_container_width=True, hide_index=True)
