@@ -1,4 +1,5 @@
 import streamlit as st
+import pandas as pd
 from supabase import create_client, Client
 import time
 
@@ -35,49 +36,40 @@ def agregar_ejercicio(nombre, categoria, grupo_muscular, descripcion, imagen_url
     }
     return sb.table("ejercicios").insert(datos).execute()
 
-def importar_lote_ejercicios(df) -> int:
+def _val(row, col):
+    if col in row and pd.notna(row[col]):
+        texto = str(row[col]).strip()
+        return "" if texto.lower() == "nan" else texto
+    return ""
+
+def importar_lote_ejercicios(df: pd.DataFrame) -> int:
     sb = get_supabase()
-
-    df_clean = df.copy()
-    df_clean.columns = [str(c).strip().lower() for c in df_clean.columns]
-
-    mapa_columnas = {
-        "nombre": "nombre",
-        "ejercicio": "nombre",
-        "categoria": "categoria",
-        "categoría": "categoria",
-        "patron": "categoria",
-        "patrón": "categoria",
-        "grupo_muscular": "grupo_muscular",
-        "grupo": "grupo_muscular",
-        "equipamiento": "grupo_muscular",
-        "subcategoria": "grupo_muscular",
-        "descripcion": "descripcion",
-        "descripción": "descripcion",
-        "notas": "descripcion",
-        "indicaciones": "descripcion",
-        "imagen_url": "imagen_url",
-        "imagen": "imagen_url",
-        "ruta_imagen": "imagen_url",
-    }
+    # Normaliza espacios y minúsculas en los encabezados
+    df = df.copy()
+    df.columns = [str(c).strip().lower() for c in df.columns]
 
     registros = []
-    for _, fila in df_clean.iterrows():
-        item = {
-            "nombre": "",
-            "categoria": "Otro",
-            "grupo_muscular": "",
-            "descripcion": "",
-            "imagen_url": "",
-        }
-        for col_excel, col_sb in mapa_columnas.items():
-            if col_excel in df_clean.columns:
-                valor = fila[col_excel]
-                if valor is not None and str(valor).strip().lower() not in ("nan", "none", ""):
-                    item[col_sb] = str(valor).strip()
+    for _, row in df.iterrows():
+        nombre = _val(row, "nombre")
+        if not nombre:
+            continue
 
-        if item["nombre"]:
-            registros.append(item)
+        registros.append({
+            "nombre": nombre,
+            "categoria": _val(row, "patron_movimiento") or "Otro",
+            "patron_movimiento": _val(row, "patron_movimiento"),
+            "tipo_metodo_sugerido": _val(row, "tipo_metodo_sugerido"),
+            "grupo_muscular": _val(row, "grupo_muscular"),
+            "equipamiento": _val(row, "equipamiento"),
+            "musculos_principales": _val(row, "musculos_principales"),
+            "descripcion": _val(row, "ejecucion"),
+            "errores_frecuentes": _val(row, "errores_frecuentes"),
+            "imagen_url": _val(row, "imagen_path"),
+        })
+
+    if not registros:
+        return 0
+
     sb.table("ejercicios").insert(registros).execute()
     return len(registros)
 
