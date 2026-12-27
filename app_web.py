@@ -130,6 +130,69 @@ with tab_perfiles:
                 df_planes = pd.DataFrame(planes)[["nombre_plan", "modelo", "fecha_inicio"]]
                 df_planes.columns = ["Plan", "Modelo", "Inicio"]
                 st.dataframe(df_planes, use_container_width=True, hide_index=True)
+                # --- GESTIÓN DE SESIONES SEMANALES DEL PLAN ---
+                st.divider()
+                st.markdown("#### 🗓️ Sesiones del Plan")
+                mapa_planes = {pl["id"]: pl for pl in planes}
+                id_plan_sel = st.selectbox(
+                    "Selecciona un plan para ver o editar sus sesiones",
+                    options=list(mapa_planes.keys()),
+                    format_func=lambda plid: f"{mapa_planes[plid]['nombre_plan']} ({mapa_planes[plid].get('modelo', '')})"
+                )
+
+                # Cargar nombres de ejercicios desde la Biblioteca para autocompletar
+                lista_ej_nombres = []
+                try:
+                    ej_cloud = sb_db.obtener_ejercicios()
+                    lista_ej_nombres = sorted({e["nombre"] for e in ej_cloud if e.get("nombre")})
+                except Exception:
+                    pass
+
+                with st.expander("➕ Agregar ejercicio a una sesión", expanded=False):
+                    with st.form("form_add_sesion", clear_on_submit=True):
+                        col_s1, col_s2 = st.columns(2)
+                        s_sem = col_s1.selectbox("Semana", [1, 2, 3, 4])
+                        s_dia = col_s2.selectbox("Día", ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5", "Día 6"])
+
+                        if lista_ej_nombres:
+                            s_ej = st.selectbox("Ejercicio (desde Biblioteca)", lista_ej_nombres)
+                        else:
+                            s_ej = st.text_input("Ejercicio", placeholder="Ej: Sentadilla Trasera")
+
+                        col_s3, col_s4, col_s5 = st.columns(3)
+                        s_series = col_s3.number_input("Series", min_value=1, max_value=20, value=3)
+                        s_reps = col_s4.text_input("Reps", value="8")
+                        s_carga = col_s5.text_input("Carga / %", placeholder="Ej: 60 kg / 75%")
+
+                        col_s6, col_s7 = st.columns(2)
+                        s_rpe = col_s6.text_input("RPE / RIR", placeholder="Ej: RPE 8")
+                        s_notas = col_s7.text_input("Notas", placeholder="Pausa 2s...")
+
+                        if st.form_submit_button("💾 Añadir a la sesión", type="primary"):
+                            if not s_ej.strip():
+                                st.warning("Debes indicar un ejercicio.")
+                            else:
+                                sb_db.agregar_ejercicio_sesion(
+                                    id_plan_sel, s_sem, s_dia, s_ej, s_series, s_reps, s_carga, s_rpe, s_notas
+                                )
+                                st.success("Ejercicio agregado al plan.")
+                                st.rerun()
+
+                # Mostrar ejercicios del plan filtrados por semana
+                sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
+                if sesiones:
+                    df_ses = pd.DataFrame(sesiones)
+                    sem_ver = st.radio("Ver semana:", [1, 2, 3, 4], horizontal=True)
+                    df_sem = df_ses[df_ses["semana"] == sem_ver]
+                    if not df_sem.empty:
+                        cols_ver = ["dia", "ejercicio", "series", "reps", "carga", "rpe_rir", "notas"]
+                        df_show = df_sem[cols_ver].copy()
+                        df_show.columns = ["Día", "Ejercicio", "Series", "Reps", "Carga", "RPE/RIR", "Notas"]
+                        st.dataframe(df_show, use_container_width=True, hide_index=True)
+                    else:
+                        st.info(f"Aún no hay ejercicios cargados en la Semana {sem_ver}.")
+                else:
+                    st.info("Este plan todavía no tiene sesiones cargadas.")
             else:
                 st.info("Este atleta todavía no tiene planes asignados.")
 
@@ -320,3 +383,42 @@ with tab_1rm:
             "Carga (kg)": [f"{rm_1 * (p / 100):.1f} kg" for p in porcentajes]
         })
         st.dataframe(df_pct, use_container_width=True, hide_index=True)
+        st.divider()
+    st.markdown("#### 💾 Guardar en el Historial del Atleta")
+    try:
+        perfiles_1rm = sb_db.obtener_perfiles()
+        if perfiles_1rm:
+            mapa_p1rm = {p["id"]: p["nombre"] for p in perfiles_1rm}
+            id_p_1rm = st.selectbox(
+                "Atleta",
+                options=list(mapa_p1rm.keys()),
+                format_func=lambda pid: mapa_p1rm[pid],
+                key="sel_atleta_1rm"
+            )
+            ej_1rm = st.text_input("Ejercicio evaluado", placeholder="Ej: Sentadilla, Press Banca...", key="ej_1rm")
+
+            if st.button("💾 Guardar registro de 1RM", type="primary"):
+                if not ej_1rm.strip() or peso <= 0:
+                    st.warning("Ingresa un ejercicio y un peso mayor a 0.")
+                else:
+                    sb_db.guardar_registro_1rm(id_p_1rm, ej_1rm, peso, reps, rm_1)
+                    st.success(f"1RM de {rm_1:.1f} kg guardado para {mapa_p1rm[id_p_1rm]}.")
+                    st.rerun()
+
+            st.markdown("##### 📈 Historial registrado")
+            hist = sb_db.obtener_registros_1rm(id_p_1rm)
+            if hist:
+                df_h = pd.DataFrame(hist)[["fecha", "ejercicio", "peso", "reps", "rm_estimado"]]
+                df_h.columns = ["Fecha", "Ejercicio", "Peso (kg)", "Reps", "1RM (kg)"]
+                st.dataframe(df_h, use_container_width=True, hide_index=True)
+            else:
+                st.info("Este atleta aún no tiene registros históricos de 1RM.")
+        else:
+            st.info("Crea primero un perfil en la pestaña **👥 Perfiles** para guardar su historial de 1RM.")
+    except Exception as e:
+        st.error(f"Error al cargar historial de 1RM: {e}")
+
+
+
+
+
