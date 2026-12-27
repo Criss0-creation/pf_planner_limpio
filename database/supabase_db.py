@@ -29,19 +29,18 @@ def agregar_ejercicio(nombre, categoria, grupo_muscular, descripcion, imagen_url
     datos = {
         "nombre": nombre.strip(),
         "categoria": categoria,
-        
+        "grupo_muscular": grupo_muscular.strip(),
+        "descripcion": descripcion.strip(),
+        "imagen_url": imagen_url,
+    }
+    return sb.table("ejercicios").insert(datos).execute()
+
 def importar_lote_ejercicios(df) -> int:
-    """
-    Convierte un DataFrame de Excel/CSV al formato de la tabla 'ejercicios'
-    en Supabase e inserta todas las filas válidas en bloque.
-    """
     sb = get_supabase()
 
-    # Normalizar nombres de columnas (minúsculas y sin espacios extra)
     df_clean = df.copy()
     df_clean.columns = [str(c).strip().lower() for c in df_clean.columns]
 
-    # Mapear posibles nombres de columnas de tu plantilla Excel/CSV a Supabase
     mapa_columnas = {
         "nombre": "nombre",
         "ejercicio": "nombre",
@@ -77,7 +76,6 @@ def importar_lote_ejercicios(df) -> int:
                 if valor is not None and str(valor).strip().lower() not in ("nan", "none", ""):
                     item[col_sb] = str(valor).strip()
 
-        # Solo insertar filas que tengan al menos un nombre
         if item["nombre"]:
             registros.append(item)
 
@@ -86,8 +84,3 @@ def importar_lote_ejercicios(df) -> int:
 
     sb.table("ejercicios").insert(registros).execute()
     return len(registros)
-        "grupo_muscular": grupo_muscular.strip(),
-        "descripcion": descripcion.strip(),
-        "imagen_url": imagen_url,
-    }
-    return sb.table("ejercicios").insert(datos).execute()
