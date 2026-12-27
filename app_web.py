@@ -287,7 +287,7 @@ with tab_imp:
             if st.button("🚀 Importar en bloque a Supabase", type="primary"):
                 try:
                     cantidad = sb_db.importar_lote_ejercicios(df_prev)
-                    if cantidad > 0:
+                    if cantidad and cantidad > 0:
                         st.success(f"¡Importación completada! Se subieron {cantidad} ejercicios a la nube.")
                         st.balloons()
                     else:
