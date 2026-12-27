@@ -1,4 +1,4 @@
-st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
+
 import streamlit as st
 import pandas as pd
 import os
@@ -12,6 +12,8 @@ st.set_page_config(
     layout="centered",
     initial_sidebar_state="collapsed"
 )
+# Evitar que el traductor automático de Chrome rompa Streamlit
+st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 
 # 2. Estilos ligeros para apariencia de app móvil
 st.markdown("""
