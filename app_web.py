@@ -1,3 +1,4 @@
+st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 import streamlit as st
 import pandas as pd
 import os
