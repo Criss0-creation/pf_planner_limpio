@@ -133,19 +133,16 @@ with tab_imp:
             with st.expander("👁️ Ver vista previa"):
                 st.dataframe(df_prev, use_container_width=True, hide_index=True)
 
-            if st.button("🚀 Importar a la base de datos", type="primary"):
-                ruta_temp = f"temp_{archivo.name}"
-                with open(ruta_temp, "wb") as f:
-                    f.write(archivo.getbuffer())
+            if st.button("🚀 Importar en bloque a Supabase", type="primary"):
                 try:
-                    resultado = db.importar_ejercicios_desde_archivo(ruta_temp)
-                    st.success(f"¡Importación completada! {resultado}")
-                    st.balloons()
+                    cantidad = sb_db.importar_lote_ejercicios(df_prev)
+                    if cantidad > 0:
+                        st.success(f"¡Importación completada! Se subieron {cantidad} ejercicios a la nube.")
+                        st.balloons()
+                    else:
+                        st.warning("No se encontraron filas con una columna de 'nombre' válida para importar.")
                 except Exception as e:
-                    st.error(f"Error al importar: {e}")
-                finally:
-                    if os.path.exists(ruta_temp):
-                        os.remove(ruta_temp)
+                    st.error(f"Error al importar a Supabase: {e}")
         except Exception as e:
             st.error(f"No se pudo leer el archivo: {e}")
 
