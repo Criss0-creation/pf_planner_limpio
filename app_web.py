@@ -4,6 +4,7 @@ import pandas as pd
 import os
 import database.db_manager as db
 import core.exportador_pdf as pdf_exp
+import database.supabase_db as sb_db
 
 # 1. Configuración optimizada para móvil
 st.set_page_config(
