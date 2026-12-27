@@ -312,8 +312,8 @@ with tab_bib:
                         st.error(f"Error al actualizar el ejercicio: {e}")
     else:
         st.info("Tu biblioteca está vacía. Usa el botón **➕ Agregar nuevo ejercicio** arriba o ve a **📥 Importar**.")
-    except Exception as e:
-        st.error(f"No se pudo leer la tabla 'ejercicios': {e}")
+except Exception as e:
+    st.error(f"No se pudo leer la tabla 'ejercicios': {e}")
 
 # ==========================================
 # PESTAÑA 2: IMPORTAR EXCEL / CSV
