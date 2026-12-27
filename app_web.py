@@ -289,6 +289,8 @@ with tab_imp:
                     cantidad = sb_db.importar_lote_ejercicios(df_prev)
                     if cantidad and cantidad > 0:
                         st.success(f"¡Importación completada! Se subieron {cantidad} ejercicios a la nube.")
+                        st.cache_data.clear()  # Por si tienes caché activo
+                        st.rerun()
                         st.balloons()
                     else:
                         st.warning("No se encontraron filas con una columna de 'nombre' válida para importar.")
