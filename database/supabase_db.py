@@ -78,7 +78,38 @@ def importar_lote_ejercicios(df) -> int:
 
         if item["nombre"]:
             registros.append(item)
+# --- PERFILES / ATLETAS ---
+def obtener_perfiles():
+    sb = get_supabase()
+    res = sb.table("perfiles").select("*").order("id", desc=True).execute()
+    return res.data
 
+def crear_perfil(nombre, objetivo="", dias_semana=4, notas=""):
+    sb = get_supabase()
+    return sb.table("perfiles").insert({
+        "nombre": nombre.strip(),
+        "objetivo": objetivo.strip(),
+        "dias_semana": int(dias_semana),
+        "notas": notas.strip()
+    }).execute()
+
+def eliminar_perfil(perfil_id: int):
+    sb = get_supabase()
+    return sb.table("perfiles").delete().eq("id", perfil_id).execute()
+
+# --- PLANES MENSUALES ---
+def obtener_planes(perfil_id: int):
+    sb = get_supabase()
+    res = sb.table("planes").select("*").eq("perfil_id", perfil_id).order("id", desc=True).execute()
+    return res.data
+
+def crear_plan(perfil_id: int, nombre_plan: str, modelo="Ondulante"):
+    sb = get_supabase()
+    return sb.table("planes").insert({
+        "perfil_id": int(perfil_id),
+        "nombre_plan": nombre_plan.strip(),
+        "modelo": modelo
+    }).execute()
     if not registros:
         return 0
 
