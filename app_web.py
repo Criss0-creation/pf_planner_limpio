@@ -161,7 +161,7 @@ with tab_perfiles:
                         (e.get("metodos") or e.get("tipo_metodo_sugerido") or "").strip()
                         for e in ej_cloud
                         if (e.get("metodos") or e.get("tipo_metodo_sugerido") or "").strip()
-                        
+                    })   
                     categorias = sorted({
                         (e.get("categoria") or e.get("patron_movimiento") or "").strip()
                         for e in ej_cloud
