@@ -1,0 +1,108 @@
+import html
+import streamlit as st
+
+def aplicar_estilos():
+    st.markdown("""
+    <style>
+        .block-container {
+            padding-top: 1.35rem;
+            padding-bottom: 3rem;
+            max-width: 1120px;
+        }
+        .pf-hero {
+            background: linear-gradient(135deg, #111827 0%, #0f2922 100%);
+            border: 1px solid rgba(16, 185, 129, 0.28);
+            border-radius: 16px;
+            padding: 1.15rem 1.35rem;
+            margin-bottom: 0.9rem;
+        }
+        .pf-hero h1 {
+            font-size: 1.45rem;
+            margin: 0;
+            letter-spacing: -0.02em;
+            color: #f8fafc;
+        }
+        .pf-hero p {
+            margin: 0.25rem 0 0;
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+        .pf-badge {
+            display: inline-block;
+            padding: 0.16rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: rgba(56, 189, 248, 0.14);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            margin-right: 0.35rem;
+            margin-bottom: 0.25rem;
+        }
+        .pf-day-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            margin: 0.95rem 0 0.45rem;
+        }
+        .pf-session-card {
+            background: #121826;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-left: 3px solid #10b981;
+            border-radius: 12px;
+            padding: 0.72rem 0.95rem;
+            margin-bottom: 0.35rem;
+        }
+        .pf-session-meta {
+            color: #94a3b8;
+            font-size: 0.84rem;
+            font-variant-numeric: tabular-nums;
+            margin-top: 0.15rem;
+        }
+        .pf-bib-card {
+            background: #121826;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 14px;
+            padding: 0.8rem;
+            margin-bottom: 0.85rem;
+        }
+        .pf-img-placeholder {
+            height: 150px;
+            border-radius: 10px;
+            background: #0b0f17;
+            border: 1px dashed rgba(148, 163, 184, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            font-size: 0.82rem;
+            margin-bottom: 0.55rem;
+        }
+        div[data-testid="stMetricValue"] {
+            font-variant-numeric: tabular-nums;
+        }
+        button[data-baseweb="tab"] {
+            font-weight: 600;
+            padding-top: 0.65rem;
+            padding-bottom: 0.65rem;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
+def render_hero(titulo: str, subtitulo: str):
+    st.markdown(
+        f"""
+        <div class="pf-hero">
+            <h1>{html.escape(titulo)}</h1>
+            <p>{html.escape(subtitulo)}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+def render_kpis(total_perfiles: int, total_planes: int, total_ejercicios: int, ultimo_1rm: str):
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Atletas", total_perfiles)
+    c2.metric("Planes", total_planes)
+    c3.metric("Ejercicios en nube", total_ejercicios)
+    c4.metric("Último 1RM", ultimo_1rm)
