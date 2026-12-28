@@ -154,10 +154,62 @@ with tab_perfiles:
                         s_sem = col_s1.selectbox("Semana", [1, 2, 3, 4])
                         s_dia = col_s2.selectbox("Día", ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5", "Día 6"])
 
-                        if lista_ej_nombres:
-                            s_ej = st.selectbox("Ejercicio (desde Biblioteca)", lista_ej_nombres)
+                       # Cargar ejercicios desde la Biblioteca para filtrar y autocompletar
+                ej_cloud = []
+                try:
+                    ej_cloud = sb_db.obtener_ejercicios() or []
+                except Exception:
+                    ej_cloud = []
+
+                with st.expander("➕ Agregar ejercicio a una sesión", expanded=False):
+                    # Filtros fuera del form para que actualicen la lista al instante
+                    col_f1, col_f2, col_f3 = st.columns(3)
+                    categorias = sorted({
+                        (e.get("categoria") or e.get("patron_movimiento") or "").strip()
+                        for e in ej_cloud
+                        if (e.get("categoria") or e.get("patron_movimiento") or "").strip()
+                    })
+                    grupos = sorted({
+                        (e.get("grupo_muscular") or "").strip()
+                        for e in ej_cloud
+                        if (e.get("grupo_muscular") or "").strip()
+                    })
+
+                    f_cat = col_f1.selectbox("Categoría / Patrón", ["Todos"] + categorias, key="filtro_ses_cat")
+                    f_grp = col_f2.selectbox("Grupo muscular", ["Todos"] + grupos, key="filtro_ses_grp")
+                    f_txt = col_f3.text_input("Buscar por nombre", placeholder="Ej: Sentadilla", key="filtro_ses_txt").strip().lower()
+
+                    ej_filtrados = ej_cloud
+                    if f_cat != "Todos":
+                        ej_filtrados = [
+                            e for e in ej_filtrados
+                            if (e.get("categoria") or e.get("patron_movimiento") or "").strip() == f_cat
+                        ]
+                    if f_grp != "Todos":
+                        ej_filtrados = [
+                            e for e in ej_filtrados
+                            if (e.get("grupo_muscular") or "").strip() == f_grp
+                        ]
+                    if f_txt:
+                        ej_filtrados = [
+                            e for e in ej_filtrados
+                            if f_txt in (e.get("nombre") or "").lower()
+                        ]
+
+                    nombres_filtrados = sorted({e["nombre"] for e in ej_filtrados if e.get("nombre")})
+
+                    with st.form("form_add_sesion", clear_on_submit=True):
+                        col_s1, col_s2 = st.columns(2)
+                        s_sem = col_s1.selectbox("Semana", [1, 2, 3, 4])
+                        s_dia = col_s2.selectbox("Día", ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5", "Día 6"])
+
+                        if nombres_filtrados:
+                            s_ej = st.selectbox(
+                                f"Ejercicio ({len(nombres_filtrados)} coincidencia/s)",
+                                nombres_filtrados
+                            )
                         else:
-                            s_ej = st.text_input("Ejercicio", placeholder="Ej: Sentadilla Trasera")
+                            s_ej = st.text_input("Ejercicio (manual)", placeholder="Ej: Sentadilla Trasera")
 
                         col_s3, col_s4, col_s5 = st.columns(3)
                         s_series = col_s3.number_input("Series", min_value=1, max_value=20, value=3)
@@ -178,19 +230,46 @@ with tab_perfiles:
                                 st.success("Ejercicio agregado al plan.")
                                 st.rerun()
 
+                        if st.form_submit_button("💾 Añadir a la sesión", type="primary"):
+                            if not s_ej.strip():
+                                st.warning("Debes indicar un ejercicio.")
+                            else:
+                                sb_db.agregar_ejercicio_sesion(
+                                    id_plan_sel, s_sem, s_dia, s_ej, s_series, s_reps, s_carga, s_rpe, s_notas
+                                )
+                                st.success("Ejercicio agregado al plan.")
+                                st.rerun()
+
                 # Mostrar ejercicios del plan filtrados por semana
                 sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
                 if sesiones:
                     df_ses = pd.DataFrame(sesiones)
                     sem_ver = st.radio("Ver semana:", [1, 2, 3, 4], horizontal=True)
                     df_sem = df_ses[df_ses["semana"] == sem_ver]
-                    if not df_sem.empty:
-                        cols_ver = ["dia", "ejercicio", "series", "reps", "carga", "rpe_rir", "notas"]
-                        df_show = df_sem[cols_ver].copy()
-                        df_show.columns = ["Día", "Ejercicio", "Series", "Reps", "Carga", "RPE/RIR", "Notas"]
-                        st.dataframe(df_show, use_container_width=True, hide_index=True)
+                    # Mostrar ejercicios del plan filtrados por semana con borrado individual
+                sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
+                if sesiones:
+                    sem_ver = st.radio("Ver semana:", [1, 2, 3, 4], horizontal=True, key="ver_sem_plan")
+                    ses_sem = [s for s in sesiones if int(s.get("semana", 1)) == sem_ver]
+
+                    if ses_sem:
+                        for s in ses_sem:
+                            c1, c2, c3, c4 = st.columns([2, 4, 3, 1])
+                            c1.write(f"**{s.get('dia', '')}**")
+                            c2.write(f"**{s.get('ejercicio', '')}**")
+                            detalle = f"{s.get('series', '')}x{s.get('reps', '')}"
+                            if s.get("carga"):
+                                detalle += f" · {s['carga']}"
+                            if s.get("rpe_rir"):
+                                detalle += f" · {s['rpe_rir']}"
+                            c3.caption(detalle)
+                            if c4.button("🗑️", key=f"del_ses_{s['id']}", help="Eliminar este ejercicio"):
+                                sb_db.eliminar_ejercicio_sesion(s["id"])
+                                st.rerun()
                     else:
                         st.info(f"Aún no hay ejercicios cargados en la Semana {sem_ver}.")
+                else:
+                    st.info("Este plan todavía no tiene sesiones cargadas.")
                 else:
                     st.info("Este plan todavía no tiene sesiones cargadas.")
             else:
