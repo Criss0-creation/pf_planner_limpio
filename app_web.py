@@ -18,22 +18,58 @@ st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True
 
 # 2. Estilos ligeros para apariencia de app móvil
 st.markdown("""
-    <style>
-        .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 2rem;
-            padding-left: 1rem;
-            padding-right: 1rem;
-        }
-        .stButton > button, .stDownloadButton > button {
-            width: 100%;
-            border-radius: 10px;
-            font-weight: 600;
-            padding: 0.6rem 1rem;
-        }
-        footer {visibility: hidden;}
-        #MainMenu {visibility: hidden;}
-    </style>
+<style>
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 3rem;
+        max-width: 1120px;
+    }
+    /* Header tipo app de rendimiento */
+    .pf-hero {
+        background: linear-gradient(135deg, #111827 0%, #0f2922 100%);
+        border: 1px solid rgba(16, 185, 129, 0.28);
+        border-radius: 16px;
+        padding: 1.15rem 1.35rem;
+        margin-bottom: 1rem;
+    }
+    .pf-hero h1 {
+        font-size: 1.45rem;
+        margin: 0;
+        letter-spacing: -0.02em;
+    }
+    .pf-hero p {
+        margin: 0.25rem 0 0;
+        color: #94a3b8;
+        font-size: 0.9rem;
+    }
+    /* Badges de metadata */
+    .pf-badge {
+        display: inline-block;
+        padding: 0.18rem 0.55rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: rgba(56, 189, 248, 0.14);
+        color: #7dd3fc;
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        margin-right: 0.35rem;
+    }
+    /* Tarjetas de sesión */
+    .pf-session-card {
+        background: #121826;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-left: 3px solid #10b981;
+        border-radius: 12px;
+        padding: 0.75rem 0.95rem;
+        margin-bottom: 0.55rem;
+    }
+    /* Tabs más cómodas en táctil */
+    button[data-baseweb="tab"] {
+        font-weight: 600;
+        padding-top: 0.65rem;
+        padding-bottom: 0.65rem;
+    }
+</style>
 """, unsafe_allow_html=True)
 
 # 3. Inicializar base de datos y obtener ruta real del archivo .db
