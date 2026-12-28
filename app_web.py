@@ -13,64 +13,31 @@ st.set_page_config(
     layout="centered",
     initial_sidebar_state="collapsed"
 )
-# Evitar que el traductor automático de Chrome rompa Streamlit
-st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 
-# 2. Estilos ligeros para apariencia de app móvil
-st.markdown("""
-<style>
-    .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 3rem;
-        max-width: 1120px;
-    }
-    /* Header tipo app de rendimiento */
-    .pf-hero {
-        background: linear-gradient(135deg, #111827 0%, #0f2922 100%);
-        border: 1px solid rgba(16, 185, 129, 0.28);
-        border-radius: 16px;
-        padding: 1.15rem 1.35rem;
-        margin-bottom: 1rem;
-    }
-    .pf-hero h1 {
-        font-size: 1.45rem;
-        margin: 0;
-        letter-spacing: -0.02em;
-    }
-    .pf-hero p {
-        margin: 0.25rem 0 0;
-        color: #94a3b8;
-        font-size: 0.9rem;
-    }
-    /* Badges de metadata */
-    .pf-badge {
-        display: inline-block;
-        padding: 0.18rem 0.55rem;
-        border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        background: rgba(56, 189, 248, 0.14);
-        color: #7dd3fc;
-        border: 1px solid rgba(56, 189, 248, 0.28);
-        margin-right: 0.35rem;
-    }
-    /* Tarjetas de sesión */
-    .pf-session-card {
-        background: #121826;
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        border-left: 3px solid #10b981;
-        border-radius: 12px;
-        padding: 0.75rem 0.95rem;
-        margin-bottom: 0.55rem;
-    }
-    /* Tabs más cómodas en táctil */
-    button[data-baseweb="tab"] {
-        font-weight: 600;
-        padding-top: 0.65rem;
-        padding-bottom: 0.65rem;
-    }
-</style>
-""", unsafe_allow_html=True)
+from ui.estilos import aplicar_estilos, render_hero, render_kpis
+
+aplicar_estilos()
+render_hero(
+    "PF Mensual · Cloud",
+    "Planificación mensual, sesiones por semana, biblioteca técnica y control de 1RM."
+)
+
+perfiles_kpi = sb_db.obtener_perfiles() or []
+ejercicios_kpi = sb_db.obtener_ejercicios() or []
+planes_kpi = []
+for p in perfiles_kpi:
+    planes_kpi.extend(sb_db.obtener_planes(p["id"]) or [])
+
+ultimo_1rm_txt = "—"
+for p in perfiles_kpi:
+    regs = sb_db.obtener_registros_1rm(p["id"]) or []
+    if regs:
+        ultimo_1rm_txt = f"{regs[0]['rm_estimado']} kg"
+        break
+
+render_kpis(len(perfiles_kpi), len(planes_kpi), len(ejercicios_kpi), ultimo_1rm_txt)
+# 2. Evitar que el traductor automático de Chrome rompa Streamlit
+st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 
 # 3. Inicializar base de datos y obtener ruta real del archivo .db
 db.inicializar_bd()
@@ -265,32 +232,55 @@ with tab_perfiles:
                                 st.rerun()
 
                 # Mostrar ejercicios del plan filtrados por semana con borrado individual
-                sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
+                sesiones = sb_db.obtener_sesiones_plan(id_plan_sel) or []
                 if sesiones:
-                    sem_ver = st.radio(
-                        "Ver semana:",
-                        [1, 2, 3, 4],
-                        horizontal=True,
-                        key=f"ver_sem_plan_{id_plan_sel}",
-                    )
+                    modelo_actual = mapa_planes[id_plan_sel].get("modelo") or "General"
+                    st.markdown(f'<span class="pf-badge">{modelo_actual}</span>', unsafe_allow_html=True)
+
+                    sem_ver = st.radio("Ver semana:", [1, 2, 3, 4], horizontal=True, key=f"ver_sem_plan_{id_plan_sel}")
                     ses_sem = [s for s in sesiones if int(s.get("semana", 1)) == sem_ver]
 
                     if ses_sem:
-                        for s in ses_sem:
-                            c1, c2, c3, c4 = st.columns([2, 4, 3, 1])
-                            c1.write(f"**{s.get('dia', '')}**")
-                            c2.write(f"**{s.get('ejercicio', '')}**")
-                            detalle = f"{s.get('series', '')}x{s.get('reps', '')}"
-                            if s.get("carga"):
-                                detalle += f" · {s['carga']}"
-                            if s.get("rpe_rir"):
-                                detalle += f" · {s['rpe_rir']}"
-                            c3.caption(detalle)
-                            if c4.button("🗑️", key=f"del_ses_{s['id']}", help="Eliminar este ejercicio"):
-                                sb_db.eliminar_ejercicio_sesion(s["id"])
-                                st.rerun()
+                        dias = sorted({(s.get("dia") or "Sin día").strip() for s in ses_sem})
+                        for dia in dias:
+                            st.markdown(f'<div class="pf-day-title">{dia}</div>', unsafe_allow_html=True)
+                            for s in [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia]:
+                                sid = s["id"]
+                                detalle = f"{s.get('series', '')}x{s.get('reps', '')}"
+                                if s.get("carga"):
+                                    detalle += f" · {s['carga']}"
+                                if s.get("rpe_rir"):
+                                    detalle += f" · {s['rpe_rir']}"
+                                if s.get("notas"):
+                                    detalle += f" · {s['notas']}"
+
+                                col_card, col_del = st.columns([8, 2])
+                                with col_card:
+                                    st.markdown(
+                                        f"""
+                                        <div class="pf-session-card">
+                                            <div><strong>{s.get('ejercicio', '')}</strong></div>
+                                            <div class="pf-session-meta">{detalle}</div>
+                                        </div>
+                                        """,
+                                        unsafe_allow_html=True,
+                                    )
+                                with col_del:
+                                    confirm_key = f"confirm_del_ses_{sid}"
+                                    if st.session_state.get(confirm_key):
+                                        if st.button("Confirmar", key=f"ok_del_{sid}", type="secondary"):
+                                            sb_db.eliminar_ejercicio_sesion(sid)
+                                            st.session_state.pop(confirm_key, None)
+                                            st.rerun()
+                                        if st.button("Cancelar", key=f"no_del_{sid}", type="secondary"):
+                                            st.session_state.pop(confirm_key, None)
+                                            st.rerun()
+                                    else:
+                                        if st.button("Borrar", key=f"ask_del_{sid}", type="secondary", help="Eliminar ejercicio"):
+                                            st.session_state[confirm_key] = True
+                                            st.rerun()
                     else:
-                        st.info(f"Aún no hay ejercicios cargados en la Semana {sem_ver}.")
+                        st.info(f"Sin ejercicios en la Semana {sem_ver}.")
                 else:
                     st.info("Este plan todavía no tiene sesiones cargadas.")
 
@@ -351,68 +341,105 @@ with tab_bib:
                 df_mostrar = df_ej[mask]
             else:
                 df_mostrar = df_ej
-
-            st.caption(f"Mostrando {len(df_mostrar)} de {len(df_ej)} ejercicios")
-            st.dataframe(df_mostrar, use_container_width=True, hide_index=True)
-            st.divider()
-        with st.expander("✏️ Editar ejercicio / Agregar o cambiar imagen", expanded=False):
-            mapa_ej = {e["id"]: e for e in ejercicios}
-            id_ej_sel = st.selectbox(
-                "Selecciona el ejercicio a editar",
-                options=list(mapa_ej.keys()),
-                format_func=lambda eid: f"{mapa_ej[eid]['nombre']} — {mapa_ej[eid].get('grupo_muscular', '')}"
+                
+            ids_filtrados = set(df_mostrar["id"].tolist()) if "id" in df_mostrar.columns else set()
+            ejercicios_mostrar = (
+                [e for e in ejercicios if e.get("id") in ids_filtrados]
+                if ids_filtrados
+                else df_mostrar.to_dict("records")
             )
-            ej_act = mapa_ej[id_ej_sel]
+            
+            st.caption(f"Mostrando {len(df_mostrar)} de {len(df_ej)} ejercicios")
 
-            # Vista previa de la imagen actual si existe
-            img_actual = ej_act.get("imagen_url") or ""
-            if img_actual.startswith("http"):
-                st.image(img_actual, caption="Imagen actual", width=260)
+            vista = st.radio("Vista", ["Tarjetas", "Tabla"], horizontal=True, key="vista_bib")
+
+            if vista == "Tabla":
+                cols_tbl = ["nombre", "grupo_muscular", "equipamiento", "tipo_metodo_sugerido"]
+                cols_exist = [c for c in cols_tbl if c in df_mostrar.columns]
+                st.dataframe(df_mostrar[cols_exist], use_container_width=True, hide_index=True)
             else:
-                st.caption("Sin imagen cargada en la nube.")
+                n_cols = 3
+                for i in range(0, len(ejercicios_mostrar), n_cols):
+                    fila = ejercicios_mostrar[i:i + n_cols]
+                    cols = st.columns(n_cols)
+                    for col, ej in zip(cols, fila):
+                        with col:
+                            st.markdown('<div class="pf-bib-card">', unsafe_allow_html=True)
+                            img_url = (ej.get("imagen_url") or "").strip()
+                            if img_url.startswith("http"):
+                                st.image(img_url, use_container_width=True)
+                            else:
+                                st.markdown('<div class="pf-img-placeholder">Sin imagen</div>', unsafe_allow_html=True)
 
-            with st.form(f"form_edit_ej_{id_ej_sel}"):
-                col_e1, col_e2 = st.columns(2)
-                e_nombre = col_e1.text_input("Nombre", value=ej_act.get("nombre") or "")
-                e_grupo = col_e2.text_input("Grupo muscular", value=ej_act.get("grupo_muscular") or "")
-
-                col_e3, col_e4 = st.columns(2)
-                e_equip = col_e3.text_input("Equipamiento", value=ej_act.get("equipamiento") or "")
-                e_patron = col_e4.text_input("Patrón de movimiento", value=ej_act.get("patron_movimiento") or "")
-
-                e_desc = st.text_area("Ejecución / Descripción", value=ej_act.get("descripcion") or "")
-                e_errores = st.text_area("Errores frecuentes", value=ej_act.get("errores_frecuentes") or "")
-
-                # Subida de nueva imagen
-                nueva_img = st.file_uploader(
-                    "Subir nueva imagen (opcional, JPG/PNG)",
-                    type=["jpg", "jpeg", "png"],
-                    key=f"up_img_{id_ej_sel}"
+                            st.markdown(f"**{ej.get('nombre', '')}**")
+                            meta = " · ".join([v for v in [ej.get("grupo_muscular"), ej.get("equipamiento")] if v])
+                            if meta:
+                                st.caption(meta)
+                            if ej.get("tipo_metodo_sugerido"):
+                                st.markdown(f'<span class="pf-badge">{ej["tipo_metodo_sugerido"]}</span>', unsafe_allow_html=True)
+                            st.markdown('</div>', unsafe_allow_html=True)
+                            
+            st.dataframe(df_mostrar, use_container_width=True, hide_index=True)
+        st.divider()
+        
+            with st.expander("✏️ Editar ejercicio / Agregar o cambiar imagen", expanded=False):
+                mapa_ej = {e["id"]: e for e in ejercicios}
+                id_ej_sel = st.selectbox(
+                    "Selecciona el ejercicio a editar",
+                    options=list(mapa_ej.keys()),
+                    format_func=lambda eid: f"{mapa_ej[eid]['nombre']} — {mapa_ej[eid].get('grupo_muscular', '')}"
                 )
+                ej_act = mapa_ej[id_ej_sel]
 
-                if st.form_submit_button("💾 Guardar cambios", type="primary"):
-                    try:
-                        datos_update = {
-                            "nombre": e_nombre.strip(),
-                            "grupo_muscular": e_grupo.strip(),
-                            "equipamiento": e_equip.strip(),
-                            "patron_movimiento": e_patron.strip(),
-                            "descripcion": e_desc.strip(),
-                            "errores_frecuentes": e_errores.strip(),
-                        }
-                        if nueva_img is not None:
-                            url_publica = sb_db.subir_imagen_ejercicio(nueva_img.getvalue(), nueva_img.name)
-                            datos_update["imagen_url"] = url_publica
-
-                        sb_db.actualizar_ejercicio(id_ej_sel, datos_update)
-                        st.success(f"Ejercicio '{e_nombre.strip()}' actualizado.")
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Error al actualizar el ejercicio: {e}")
+                # Vista previa de la imagen actual si existe
+                img_actual = ej_act.get("imagen_url") or ""
+                if img_actual.startswith("http"):
+                    st.image(img_actual, caption="Imagen actual", width=260)
                 else:
-                    st.info("Tu biblioteca está vacía. Usa el botón **➕ Agregar nuevo ejercicio** arriba o ve a **📥 Importar**.")
-    except Exception as e:
-        st.error(f"No se pudo leer la tabla 'ejercicios': {e}")
+                    st.caption("Sin imagen cargada en la nube.")
+
+                with st.form(f"form_edit_ej_{id_ej_sel}"):
+                    col_e1, col_e2 = st.columns(2)
+                    e_nombre = col_e1.text_input("Nombre", value=ej_act.get("nombre") or "")
+                    e_grupo = col_e2.text_input("Grupo muscular", value=ej_act.get("grupo_muscular") or "")
+
+                    col_e3, col_e4 = st.columns(2)
+                    e_equip = col_e3.text_input("Equipamiento", value=ej_act.get("equipamiento") or "")
+                    e_patron = col_e4.text_input("Patrón de movimiento", value=ej_act.get("patron_movimiento") or "")
+
+                    e_desc = st.text_area("Ejecución / Descripción", value=ej_act.get("descripcion") or "")
+                    e_errores = st.text_area("Errores frecuentes", value=ej_act.get("errores_frecuentes") or "")
+
+                    # Subida de nueva imagen
+                    nueva_img = st.file_uploader(
+                        "Subir nueva imagen (opcional, JPG/PNG)",
+                        type=["jpg", "jpeg", "png"],
+                        key=f"up_img_{id_ej_sel}"
+                    )
+
+                    if st.form_submit_button("💾 Guardar cambios", type="primary"):
+                        try:
+                            datos_update = {
+                                "nombre": e_nombre.strip(),
+                                "grupo_muscular": e_grupo.strip(),
+                                "equipamiento": e_equip.strip(),
+                                "patron_movimiento": e_patron.strip(),
+                                "descripcion": e_desc.strip(),
+                                "errores_frecuentes": e_errores.strip(),
+                            }
+                            if nueva_img is not None:
+                                url_publica = sb_db.subir_imagen_ejercicio(nueva_img.getvalue(), nueva_img.name)
+                                datos_update["imagen_url"] = url_publica
+
+                            sb_db.actualizar_ejercicio(id_ej_sel, datos_update)
+                            st.success(f"Ejercicio '{e_nombre.strip()}' actualizado.")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error al actualizar el ejercicio: {e}")
+                    else:
+                        st.info("Tu biblioteca está vacía. Usa el botón **➕ Agregar nuevo ejercicio** arriba o ve a **📥 Importar**.")
+        except Exception as e:
+            st.error(f"No se pudo leer la tabla 'ejercicios': {e}")
 
 # ==========================================
 # PESTAÑA 2: IMPORTAR EXCEL / CSV
@@ -567,6 +594,19 @@ with tab_1rm:
                 df_h = pd.DataFrame(hist)[["fecha", "ejercicio", "peso", "reps", "rm_estimado"]]
                 df_h.columns = ["Fecha", "Ejercicio", "Peso (kg)", "Reps", "1RM (kg)"]
                 st.dataframe(df_h, use_container_width=True, hide_index=True)
+                if hist:
+                    df_chart = pd.DataFrame(hist).copy()
+                    df_chart["fecha"] = pd.to_datetime(df_chart["fecha"], errors="coerce")
+                    df_chart = df_chart.dropna(subset=["fecha"]).sort_values("fecha")
+
+                    ejercicios_hist = sorted(df_chart["ejercicio"].dropna().unique().tolist())
+                    if ejercicios_hist:
+                        ej_grafico = st.selectbox("Ver curva de progresión", ejercicios_hist, key="sel_ej_hist_1rm")
+                        serie = (
+                            df_chart[df_chart["ejercicio"] == ej_grafico]
+                            .set_index("fecha")[["rm_estimado"]]
+                        )
+                        st.line_chart(serie, use_container_width=True)
             else:
                 st.info("Este atleta aún no tiene registros históricos de 1RM.")
         else:
