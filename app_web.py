@@ -157,6 +157,11 @@ with tab_perfiles:
                 with st.expander("➕ Agregar ejercicio a una sesión", expanded=False):
                     # Filtros fuera del form para que actualicen la lista al instante
                     col_f1, col_f2, col_f3 = st.columns(3)
+                    metodos = sorted({
+                        (e.get("metodos") or e.get("tipo_metodo_sugerido") or "").strip()
+                        for e in ej_cloud
+                        if (e.get("metodos") or e.get("tipo_metodo_sugerido") or "").strip()
+                        
                     categorias = sorted({
                         (e.get("categoria") or e.get("patron_movimiento") or "").strip()
                         for e in ej_cloud
@@ -170,7 +175,7 @@ with tab_perfiles:
 
                     f_cat = col_f1.selectbox("Categoría / Patrón", ["Todos"] + categorias, key="filtro_ses_cat")
                     f_grp = col_f2.selectbox("Grupo muscular", ["Todos"] + grupos, key="filtro_ses_grp")
-                    f_txt = col_f3.text_input("Buscar por nombre", placeholder="Ej: Sentadilla", key="filtro_ses_txt").strip().lower()
+                    f_txt = col_f3.selectbox("Metodologia", ["Todos"] + metodos , key="filtro_ses_met")
 
                     ej_filtrados = ej_cloud
                     if f_cat != "Todos":
@@ -183,10 +188,10 @@ with tab_perfiles:
                             e for e in ej_filtrados
                             if (e.get("grupo_muscular") or "").strip() == f_grp
                         ]
-                    if f_txt:
+                    if f_met != "Todos":
                         ej_filtrados = [
                             e for e in ej_filtrados
-                            if f_txt in (e.get("nombre") or "").lower()
+                            if f_met in (e.get("tipo_metodo_sugerido") or "").strip() == f_met
                         ]
 
                     nombres_filtrados = sorted({e["nombre"] for e in ej_filtrados if e.get("nombre")})
@@ -223,7 +228,6 @@ with tab_perfiles:
                                 st.success("Ejercicio agregado al plan.")
                                 st.rerun()
 
-                    # Mostrar ejercicios del plan filtrados por semana con borrado individual
                 # Mostrar ejercicios del plan filtrados por semana con borrado individual
                 sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
                 if sesiones:
