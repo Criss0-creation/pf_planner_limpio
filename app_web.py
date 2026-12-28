@@ -248,8 +248,6 @@ with tab_perfiles:
                             st.info("Este plan todavía no tiene sesiones cargadas.")
                     else:
                         st.info("Este plan todavía no tiene sesiones cargadas.")
-            else:
-                st.info("Este atleta todavía no tiene planes asignados.")
 
     except Exception as e:
         st.error(f"Error al cargar perfiles desde Supabase: {e}")
