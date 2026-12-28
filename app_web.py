@@ -233,6 +233,7 @@ with tab_bib:
 
     # --- LISTADO Y BUSCADOR DE EJERCICIOS ---
     try:
+        ejercicios = sb_db.obtener_ejercicios()
         datos_ej = sb_db.obtener_ejercicios()
         df_ej = pd.DataFrame(datos_ej)
 
