@@ -224,10 +224,17 @@ with tab_perfiles:
                                 st.rerun()
 
                     # Mostrar ejercicios del plan filtrados por semana con borrado individual
+                # Mostrar ejercicios del plan filtrados por semana con borrado individual
                 sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
                 if sesiones:
-                    sem_ver = st.radio("Ver semana:", [1, 2, 3, 4], horizontal=True, key="ver_sem_plan")
+                    sem_ver = st.radio(
+                        "Ver semana:",
+                        [1, 2, 3, 4],
+                        horizontal=True,
+                        key=f"ver_sem_plan_{id_plan_sel}",
+                    )
                     ses_sem = [s for s in sesiones if int(s.get("semana", 1)) == sem_ver]
+
                     if ses_sem:
                         for s in ses_sem:
                             c1, c2, c3, c4 = st.columns([2, 4, 3, 1])
@@ -242,12 +249,10 @@ with tab_perfiles:
                             if c4.button("🗑️", key=f"del_ses_{s['id']}", help="Eliminar este ejercicio"):
                                 sb_db.eliminar_ejercicio_sesion(s["id"])
                                 st.rerun()
-                            else:
-                                st.info(f"Aún no hay ejercicios cargados en la Semana {sem_ver}.")
-                        else:
-                            st.info("Este plan todavía no tiene sesiones cargadas.")
                     else:
-                        st.info("Este plan todavía no tiene sesiones cargadas.")
+                        st.info(f"Aún no hay ejercicios cargados en la Semana {sem_ver}.")
+                else:
+                    st.info("Este plan todavía no tiene sesiones cargadas.")
 
     except Exception as e:
         st.error(f"Error al cargar perfiles desde Supabase: {e}")
