@@ -147,13 +147,6 @@ with tab_perfiles:
                     lista_ej_nombres = sorted({e["nombre"] for e in ej_cloud if e.get("nombre")})
                 except Exception:
                     pass
-
-                with st.expander("➕ Agregar ejercicio a una sesión", expanded=False):
-                    with st.form("form_add_sesion", clear_on_submit=True):
-                        col_s1, col_s2 = st.columns(2)
-                        s_sem = col_s1.selectbox("Semana", [1, 2, 3, 4])
-                        s_dia = col_s2.selectbox("Día", ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5", "Día 6"])
-
                        # Cargar ejercicios desde la Biblioteca para filtrar y autocompletar
                 ej_cloud = []
                 try:
