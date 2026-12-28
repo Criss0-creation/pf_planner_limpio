@@ -223,12 +223,6 @@ with tab_perfiles:
                                 st.success("Ejercicio agregado al plan.")
                                 st.rerun()
 
-                # Mostrar ejercicios del plan filtrados por semana
-                sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
-                if sesiones:
-                    df_ses = pd.DataFrame(sesiones)
-                    sem_ver = st.radio("Ver semana:", [1, 2, 3, 4], horizontal=True)
-                    df_sem = df_ses[df_ses["semana"] == sem_ver]
                     # Mostrar ejercicios del plan filtrados por semana con borrado individual
                 sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
                 if sesiones:
