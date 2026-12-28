@@ -191,7 +191,7 @@ with tab_perfiles:
 
                     nombres_filtrados = sorted({e["nombre"] for e in ej_filtrados if e.get("nombre")})
 
-                    with st.form(f"form_add_sesion"_{id_perfil_sel}_{id_plan_sel}, clear_on_submit=True):
+                    with st.form(f"form_add_sesion_{id_perfil_sel}_{id_plan_sel}, clear_on_submit=True):
                         col_s1, col_s2 = st.columns(2)
                         s_sem = col_s1.selectbox("Semana", [1, 2, 3, 4])
                         s_dia = col_s2.selectbox("Día", ["Día 1", "Día 2", "Día 3", "Día 4", "Día 5", "Día 6"])
