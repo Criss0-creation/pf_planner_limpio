@@ -223,16 +223,6 @@ with tab_perfiles:
                                 st.success("Ejercicio agregado al plan.")
                                 st.rerun()
 
-                        if st.form_submit_button("💾 Añadir a la sesión", type="primary"):
-                            if not s_ej.strip():
-                                st.warning("Debes indicar un ejercicio.")
-                            else:
-                                sb_db.agregar_ejercicio_sesion(
-                                    id_plan_sel, s_sem, s_dia, s_ej, s_series, s_reps, s_carga, s_rpe, s_notas
-                                )
-                                st.success("Ejercicio agregado al plan.")
-                                st.rerun()
-
                 # Mostrar ejercicios del plan filtrados por semana
                 sesiones = sb_db.obtener_sesiones_plan(id_plan_sel)
                 if sesiones:
