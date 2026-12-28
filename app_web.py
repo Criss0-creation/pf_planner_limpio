@@ -175,7 +175,7 @@ with tab_perfiles:
 
                     f_cat = col_f1.selectbox("Categoría / Patrón", ["Todos"] + categorias, key="filtro_ses_cat")
                     f_grp = col_f2.selectbox("Grupo muscular", ["Todos"] + grupos, key="filtro_ses_grp")
-                    f_txt = col_f3.selectbox("Metodologia", ["Todos"] + metodos , key="filtro_ses_met")
+                    f_met = col_f3.selectbox("Metodología", ["Todos"] + metodos , key="filtro_ses_met")
 
                     ej_filtrados = ej_cloud
                     if f_cat != "Todos":
