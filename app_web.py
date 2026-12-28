@@ -382,62 +382,62 @@ with tab_bib:
             st.dataframe(df_mostrar, use_container_width=True, hide_index=True)
         st.divider()
         
-            with st.expander("✏️ Editar ejercicio / Agregar o cambiar imagen", expanded=False):
-                mapa_ej = {e["id"]: e for e in ejercicios}
-                id_ej_sel = st.selectbox(
-                    "Selecciona el ejercicio a editar",
-                    options=list(mapa_ej.keys()),
-                    format_func=lambda eid: f"{mapa_ej[eid]['nombre']} — {mapa_ej[eid].get('grupo_muscular', '')}"
+        with st.expander("✏️ Editar ejercicio / Agregar o cambiar imagen", expanded=False):
+            mapa_ej = {e["id"]: e for e in ejercicios}
+            id_ej_sel = st.selectbox(
+                "Selecciona el ejercicio a editar",
+                options=list(mapa_ej.keys()),
+                format_func=lambda eid: f"{mapa_ej[eid]['nombre']} — {mapa_ej[eid].get('grupo_muscular', '')}"
+            )
+            ej_act = mapa_ej[id_ej_sel]
+
+        # Vista previa de la imagen actual si existe
+            img_actual = ej_act.get("imagen_url") or ""
+            if img_actual.startswith("http"):
+                st.image(img_actual, caption="Imagen actual", width=260)
+            else:
+                st.caption("Sin imagen cargada en la nube.")
+
+            with st.form(f"form_edit_ej_{id_ej_sel}"):
+                col_e1, col_e2 = st.columns(2)
+                e_nombre = col_e1.text_input("Nombre", value=ej_act.get("nombre") or "")
+                e_grupo = col_e2.text_input("Grupo muscular", value=ej_act.get("grupo_muscular") or "")
+
+                col_e3, col_e4 = st.columns(2)
+                e_equip = col_e3.text_input("Equipamiento", value=ej_act.get("equipamiento") or "")
+                e_patron = col_e4.text_input("Patrón de movimiento", value=ej_act.get("patron_movimiento") or "")
+
+                e_desc = st.text_area("Ejecución / Descripción", value=ej_act.get("descripcion") or "")
+                e_errores = st.text_area("Errores frecuentes", value=ej_act.get("errores_frecuentes") or "")
+
+                # Subida de nueva imagen
+                nueva_img = st.file_uploader(
+                    "Subir nueva imagen (opcional, JPG/PNG)",
+                    type=["jpg", "jpeg", "png"],
+                    key=f"up_img_{id_ej_sel}"
                 )
-                ej_act = mapa_ej[id_ej_sel]
 
-                # Vista previa de la imagen actual si existe
-                img_actual = ej_act.get("imagen_url") or ""
-                if img_actual.startswith("http"):
-                    st.image(img_actual, caption="Imagen actual", width=260)
+                if st.form_submit_button("💾 Guardar cambios", type="primary"):
+                    try:
+                        datos_update = {
+                            "nombre": e_nombre.strip(),
+                            "grupo_muscular": e_grupo.strip(),
+                            "equipamiento": e_equip.strip(),
+                            "patron_movimiento": e_patron.strip(),
+                            "descripcion": e_desc.strip(),
+                            "errores_frecuentes": e_errores.strip(),
+                        }
+                        if nueva_img is not None:
+                            url_publica = sb_db.subir_imagen_ejercicio(nueva_img.getvalue(), nueva_img.name)
+                            datos_update["imagen_url"] = url_publica
+
+                        sb_db.actualizar_ejercicio(id_ej_sel, datos_update)
+                        st.success(f"Ejercicio '{e_nombre.strip()}' actualizado.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error al actualizar el ejercicio: {e}")
                 else:
-                    st.caption("Sin imagen cargada en la nube.")
-
-                with st.form(f"form_edit_ej_{id_ej_sel}"):
-                    col_e1, col_e2 = st.columns(2)
-                    e_nombre = col_e1.text_input("Nombre", value=ej_act.get("nombre") or "")
-                    e_grupo = col_e2.text_input("Grupo muscular", value=ej_act.get("grupo_muscular") or "")
-
-                    col_e3, col_e4 = st.columns(2)
-                    e_equip = col_e3.text_input("Equipamiento", value=ej_act.get("equipamiento") or "")
-                    e_patron = col_e4.text_input("Patrón de movimiento", value=ej_act.get("patron_movimiento") or "")
-
-                    e_desc = st.text_area("Ejecución / Descripción", value=ej_act.get("descripcion") or "")
-                    e_errores = st.text_area("Errores frecuentes", value=ej_act.get("errores_frecuentes") or "")
-
-                    # Subida de nueva imagen
-                    nueva_img = st.file_uploader(
-                        "Subir nueva imagen (opcional, JPG/PNG)",
-                        type=["jpg", "jpeg", "png"],
-                        key=f"up_img_{id_ej_sel}"
-                    )
-
-                    if st.form_submit_button("💾 Guardar cambios", type="primary"):
-                        try:
-                            datos_update = {
-                                "nombre": e_nombre.strip(),
-                                "grupo_muscular": e_grupo.strip(),
-                                "equipamiento": e_equip.strip(),
-                                "patron_movimiento": e_patron.strip(),
-                                "descripcion": e_desc.strip(),
-                                "errores_frecuentes": e_errores.strip(),
-                            }
-                            if nueva_img is not None:
-                                url_publica = sb_db.subir_imagen_ejercicio(nueva_img.getvalue(), nueva_img.name)
-                                datos_update["imagen_url"] = url_publica
-
-                            sb_db.actualizar_ejercicio(id_ej_sel, datos_update)
-                            st.success(f"Ejercicio '{e_nombre.strip()}' actualizado.")
-                            st.rerun()
-                        except Exception as e:
-                            st.error(f"Error al actualizar el ejercicio: {e}")
-                    else:
-                        st.info("Tu biblioteca está vacía. Usa el botón **➕ Agregar nuevo ejercicio** arriba o ve a **📥 Importar**.")
+                    st.info("Tu biblioteca está vacía. Usa el botón **➕ Agregar nuevo ejercicio** arriba o ve a **📥 Importar**.")
         except Exception as e:
             st.error(f"No se pudo leer la tabla 'ejercicios': {e}")
 
