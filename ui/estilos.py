@@ -124,24 +124,6 @@ def aplicar_estilos():
     </style>
     """, unsafe_allow_html=True)
 
-def render_hero(titulo: str, subtitulo: str):
-    st.markdown(
-        f"""
-        <div class="pf-hero">
-            <h1>{html.escape(titulo)}</h1>
-            <p>{html.escape(subtitulo)}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-def render_kpis(total_perfiles: int, total_planes: int, total_ejercicios: int, ultimo_1rm: str):
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Atletas", total_perfiles)
-    c2.metric("Planes", total_planes)
-    c3.metric("Ejercicios en nube", total_ejercicios)
-    c4.metric("Último 1RM", ultimo_1rm)
-
 RUTA_LOGO_DEFAULT = Path("assets/logo_equipo.png")
 
 def _logo_data_uri(ruta_logo: Path) -> str:
@@ -175,4 +157,11 @@ def render_hero(
         """,
         unsafe_allow_html=True,
     )
+
+def render_kpis(total_perfiles: int, total_planes: int, total_ejercicios: int, ultimo_1rm: str):
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Atletas", total_perfiles)
+    c2.metric("Planes", total_planes)
+    c3.metric("Ejercicios en nube", total_ejercicios)
+    c4.metric("Último 1RM", ultimo_1rm)
 
