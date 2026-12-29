@@ -15,6 +15,7 @@ st.set_page_config(
 )
 
 from pathlib import Path
+from ui.estilos import aplicar_estilos, render_hero, render_kpis
 
 logo_path = Path("assets/logo_equipo.png")
 st.set_page_config(
@@ -22,8 +23,6 @@ st.set_page_config(
     page_icon=str(logo_path) if logo_path.exists() else "🏋️",
     layout="wide",
 )
-
-from ui.estilos import aplicar_estilos, render_hero, render_kpis
 
 aplicar_estilos()
 render_hero(
