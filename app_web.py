@@ -43,8 +43,8 @@ render_kpis(len(perfiles_kpi), len(planes_kpi), len(ejercicios_kpi), ultimo_1rm_
 with st.sidebar:
     if logo_path.exists():
         st.image(str(logo_path), use_container_width=True)
-    st.markdown("### Equipo de Trabajo")
-    nombre_equipo = st.text_input("Desarrolladores", value="Planificador ·  C & C ", key="cfg_nombre_equipo")
+    st.markdown("### Organizacion de Atletas")
+    nombre_equipo = st.text_input("Equipo", value="Planificador · C & C", key="cfg_nombre_equipo")
     if perfiles_kpi:
         nombres_atletas = [p.get("nombre", "Sin nombre") for p in perfiles_kpi]
         st.caption(f"Plantel activo: {len(nombres_atletas)} atletas")
