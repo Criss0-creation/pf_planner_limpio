@@ -97,22 +97,22 @@ def aplicar_estilos():
         }
         .pf-hero-brand {
             flex-shrink: 0;
-            width: 112px;
-            height: 112px;
-            border-radius: 18px;
-            background: radial-gradient(circle at center, rgba(16, 185, 129, 0.16) 0%, rgba(11, 15, 23, 0.9) 75%);
-            border: 1px solid rgba(16, 185, 129, 0.35);
+            width: 136px;
+            height: 136px;
+            border-radius: 20px;
+            background: #f8fafc;
+            border: 2px solid rgba(16, 185, 129, 0.55);
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
         }
         .pf-hero-logo {
             width: 100%;
             height: 100%;
             object-fit: contain;
-            padding: 4px;
-            filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.25));
+            padding: 8px;
         }
         .pf-hero-logo-fallback {
             font-weight: 800;
