@@ -97,11 +97,11 @@ def aplicar_estilos():
         }
         .pf-hero-brand {
             flex-shrink: 0;
-            width: 68px;
-            height: 68px;
-            border-radius: 14px;
-            background: rgba(11, 15, 23, 0.72);
-            border: 1px solid rgba(148, 163, 184, 0.22);
+            width: 112px;
+            height: 112px;
+            border-radius: 18px;
+            background: radial-gradient(circle at center, rgba(16, 185, 129, 0.16) 0%, rgba(11, 15, 23, 0.9) 75%);
+            border: 1px solid rgba(16, 185, 129, 0.35);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -111,7 +111,8 @@ def aplicar_estilos():
             width: 100%;
             height: 100%;
             object-fit: contain;
-            padding: 6px;
+            padding: 4px;
+            filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.25));
         }
         .pf-hero-logo-fallback {
             font-weight: 800;
@@ -120,6 +121,17 @@ def aplicar_estilos():
         }
         .pf-hero-copy h1 {
             margin-top: 0.2rem;
+        }
+        @media (max-width: 640px) {
+            .pf-hero-flex {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.75rem;
+            }
+            .pf-hero-brand {
+                width: 96px;
+                height: 96px;
+            }
         }
     </style>
     """, unsafe_allow_html=True)
