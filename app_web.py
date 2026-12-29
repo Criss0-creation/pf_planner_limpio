@@ -71,9 +71,6 @@ st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True
 db.inicializar_bd()
 RUTA_DB = os.path.join(db.obtener_ruta_base(), db.DB_FILENAME)
 
-st.markdown("## 🏋️ PF Mensual")
-st.caption("Planificador de Entrenamiento — Versión Móvil")
-
 # 4. Navegación por pestañas superiores
 tab_perfiles, tab_bib, tab_imp, tab_exp, tab_1rm = st.tabs([
     "👥 Perfiles", "📚 Biblioteca", "📥 Importar", "📄 Exportar", "🧮 1RM"
