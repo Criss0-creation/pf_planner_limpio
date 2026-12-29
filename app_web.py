@@ -6,29 +6,22 @@ import database.db_manager as db
 import core.exportador_pdf as pdf_exp
 import database.supabase_db as sb_db
 
-# 1. Configuración optimizada para móvil
-st.set_page_config(
-    page_title="PF Mensual",
-    page_icon="🏋️",
-    layout="centered",
-    initial_sidebar_state="collapsed"
-)
-
 from pathlib import Path
 from ui.estilos import aplicar_estilos, render_hero, render_kpis
 
+# 1. Configuración optimizada para móvil
 logo_path = Path("assets/logo_equipo.png")
 st.set_page_config(
-    page_title="PF Mensual · Cloud",
+    page_title="Planificador · Mensual",
     page_icon=str(logo_path) if logo_path.exists() else "🏋️",
     layout="wide",
 )
 
 aplicar_estilos()
 render_hero(
-    "PF Mensual · Cloud",
-    "Planificación mensual, sesiones por semana, biblioteca técnica y control de 1RM.",
-    equipo="Cuerpo Técnico PF",
+    "Planificador · Mensual",
+    "Ciencia y Entrenamiento",
+    equipo=" C & C ",
     ruta_logo=logo_path,
 )
 
@@ -50,8 +43,8 @@ render_kpis(len(perfiles_kpi), len(planes_kpi), len(ejercicios_kpi), ultimo_1rm_
 with st.sidebar:
     if logo_path.exists():
         st.image(str(logo_path), use_container_width=True)
-    st.markdown("### Identidad del Equipo")
-    nombre_equipo = st.text_input("Nombre visible", value="PF Mensual · Equipo", key="cfg_nombre_equipo")
+    st.markdown("### Equipo de Trabajo")
+    nombre_equipo = st.text_input("Desarrolladores", value="Planificador ·  C & C ", key="cfg_nombre_equipo")
     if perfiles_kpi:
         nombres_atletas = [p.get("nombre", "Sin nombre") for p in perfiles_kpi]
         st.caption(f"Plantel activo: {len(nombres_atletas)} atletas")
@@ -61,7 +54,7 @@ with st.sidebar:
             if (p.get("notas") or "").strip()
         ]
         if notas_alerta:
-            with st.expander("Notas / Precauciones", expanded=False):
+            with st.expander("Perfiles / Notas", expanded=False):
                 for item in notas_alerta[:5]:
                     st.markdown(f"- {item}")
 # 2. Evitar que el traductor automático de Chrome rompa Streamlit
