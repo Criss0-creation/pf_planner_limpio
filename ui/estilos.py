@@ -90,6 +90,37 @@ def aplicar_estilos():
             padding-top: 0.65rem;
             padding-bottom: 0.65rem;
         }
+        .pf-hero-flex {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .pf-hero-brand {
+            flex-shrink: 0;
+            width: 68px;
+            height: 68px;
+            border-radius: 14px;
+            background: rgba(11, 15, 23, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .pf-hero-logo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            padding: 6px;
+        }
+        .pf-hero-logo-fallback {
+            font-weight: 800;
+            color: #10b981;
+            font-size: 1.25rem;
+        }
+        .pf-hero-copy h1 {
+            margin-top: 0.2rem;
+        }
     </style>
     """, unsafe_allow_html=True)
 
