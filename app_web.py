@@ -14,12 +14,23 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
+from pathlib import Path
+
+logo_path = Path("assets/logo_equipo.png")
+st.set_page_config(
+    page_title="PF Mensual · Cloud",
+    page_icon=str(logo_path) if logo_path.exists() else "🏋️",
+    layout="wide",
+)
+
 from ui.estilos import aplicar_estilos, render_hero, render_kpis
 
 aplicar_estilos()
 render_hero(
     "PF Mensual · Cloud",
-    "Planificación mensual, sesiones por semana, biblioteca técnica y control de 1RM."
+    "Planificación mensual, sesiones por semana, biblioteca técnica y control de 1RM.",
+    equipo="Cuerpo Técnico PF",
+    ruta_logo=logo_path,
 )
 
 perfiles_kpi = sb_db.obtener_perfiles() or []
@@ -36,6 +47,24 @@ for p in perfiles_kpi:
         break
 
 render_kpis(len(perfiles_kpi), len(planes_kpi), len(ejercicios_kpi), ultimo_1rm_txt)
+
+with st.sidebar:
+    if logo_path.exists():
+        st.image(str(logo_path), use_container_width=True)
+    st.markdown("### Identidad del Equipo")
+    nombre_equipo = st.text_input("Nombre visible", value="PF Mensual · Equipo", key="cfg_nombre_equipo")
+    if perfiles_kpi:
+        nombres_atletas = [p.get("nombre", "Sin nombre") for p in perfiles_kpi]
+        st.caption(f"Plantel activo: {len(nombres_atletas)} atletas")
+        notas_alerta = [
+            f"**{p.get('nombre')}**: {p.get('notas')}"
+            for p in perfiles_kpi
+            if (p.get("notas") or "").strip()
+        ]
+        if notas_alerta:
+            with st.expander("Notas / Precauciones", expanded=False):
+                for item in notas_alerta[:5]:
+                    st.markdown(f"- {item}")
 # 2. Evitar que el traductor automático de Chrome rompa Streamlit
 st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 
