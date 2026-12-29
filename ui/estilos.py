@@ -1,5 +1,9 @@
 import html
 import streamlit as st
+import base64
+import html
+from pathlib import Path
+import streamlit as st
 
 def aplicar_estilos():
     st.markdown("""
@@ -106,3 +110,38 @@ def render_kpis(total_perfiles: int, total_planes: int, total_ejercicios: int, u
     c2.metric("Planes", total_planes)
     c3.metric("Ejercicios en nube", total_ejercicios)
     c4.metric("Último 1RM", ultimo_1rm)
+
+RUTA_LOGO_DEFAULT = Path("assets/logo_equipo.png")
+
+def _logo_data_uri(ruta_logo: Path) -> str:
+    if not ruta_logo.exists():
+        return ""
+    b64 = base64.b64encode(ruta_logo.read_bytes()).decode("utf-8")
+    return f"data:image/png;base64,{b64}"
+
+def render_hero(
+    titulo: str,
+    subtitulo: str,
+    equipo: str = "Equipo PF",
+    ruta_logo: Path = RUTA_LOGO_DEFAULT,
+):
+    uri = _logo_data_uri(ruta_logo)
+    logo_html = (
+        f'<img src="{uri}" alt="Logo equipo" class="pf-hero-logo" />'
+        if uri
+        else '<div class="pf-hero-logo-fallback">PF</div>'
+    )
+    st.markdown(
+        f"""
+        <div class="pf-hero pf-hero-flex">
+            <div class="pf-hero-brand">{logo_html}</div>
+            <div class="pf-hero-copy">
+                <span class="pf-badge">{html.escape(equipo)}</span>
+                <h1>{html.escape(titulo)}</h1>
+                <p>{html.escape(subtitulo)}</p>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
