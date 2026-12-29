@@ -17,7 +17,15 @@ st.set_page_config(
     layout="wide",
 )
 
+
 aplicar_estilos()
+NOMBRE_EQUIPO_DEFAULT = "C&C · Ciencia y Entrenamiento"
+
+if "nombre_equipo_pf" not in st.session_state:
+    st.session_state["nombre_equipo_pf"] = NOMBRE_EQUIPO_DEFAULT
+
+nombre_equipo = st.session_state["nombre_equipo_pf"]
+
 render_hero(
     "Planificador · Mensual",
     "Ciencia y Entrenamiento",
@@ -44,19 +52,40 @@ with st.sidebar:
     if logo_path.exists():
         st.image(str(logo_path), use_container_width=True)
     st.markdown("### Organizacion de Atletas")
-    nombre_equipo = st.text_input("Equipo", value="Planificador · C & C", key="cfg_nombre_equipo")
-    if perfiles_kpi:
-        nombres_atletas = [p.get("nombre", "Sin nombre") for p in perfiles_kpi]
-        st.caption(f"Plantel activo: {len(nombres_atletas)} atletas")
-        notas_alerta = [
-            f"**{p.get('nombre')}**: {p.get('notas')}"
-            for p in perfiles_kpi
-            if (p.get("notas") or "").strip()
-        ]
-        if notas_alerta:
-            with st.expander("Perfiles / Notas", expanded=False):
-                for item in notas_alerta[:5]:
-                    st.markdown(f"- {item}")
+    nuevo_equipo = st.text_input(
+        "Equipo",
+        value=st.session_state["nombre_equipo_pf"],
+        key="input_equipo_sidebar",
+    ).strip()
+
+    if nuevo_equipo and nuevo_equipo != st.session_state["nombre_equipo_pf"]:
+        st.session_state["nombre_equipo_pf"] = nuevo_equipo
+        st.rerun()
+
+    st.caption(f"Plantel activo: {len(perfiles_kpi)} atletas")
+
+    with st.expander("Perfiles / Notas", expanded=False):
+        if perfiles_kpi:
+            for p in perfiles_kpi:
+                nombre_atleta = (p.get("nombre") or "Sin nombre").strip()
+                objetivo = (p.get("objetivo") or "").strip()
+                dias = p.get("dias_semana")
+                notas = (p.get("notas") or "").strip()
+
+                meta_extra = []
+                if objetivo:
+                    meta_extra.append(objetivo)
+                if dias:
+                    meta_extra.append(f"{dias} días/sem")
+
+                st.markdown(f"**{nombre_atleta}**")
+                if meta_extra:
+                    st.caption(" · ".join(meta_extra))
+                st.markdown(f"Nota: {notas if notas else 'Sin observaciones.'}")
+                st.markdown("---")
+        else:
+            st.caption("No hay atletas activos registrados.")
+            
 # 2. Evitar que el traductor automático de Chrome rompa Streamlit
 st.markdown('<meta name="google" content="notranslate">', unsafe_allow_html=True)
 
