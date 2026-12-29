@@ -100,7 +100,7 @@ def aplicar_estilos():
             width: 136px;
             height: 136px;
             border-radius: 20px;
-            background: #f8fafc;
+            background: #0b0f17;
             border: 2px solid rgba(16, 185, 129, 0.55);
             display: flex;
             align-items: center;
@@ -113,6 +113,7 @@ def aplicar_estilos():
             height: 100%;
             object-fit: contain;
             padding: 8px;
+            filter: none;
         }
         .pf-hero-logo-fallback {
             font-weight: 800;
