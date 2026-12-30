@@ -633,7 +633,8 @@ with tab_exp:
                     )
 
     st.divider()
-    st.markdown("### Plantilla de Excel")    if st.button("📋 Generar plantilla_ejercicios.xlsx"):
+    st.markdown("### Plantilla de Excel")   
+    if st.button("📋 Generar plantilla_ejercicios.xlsx"):
         ruta_plantilla = "plantilla_ejercicios.xlsx"
         try:
             db.exportar_plantilla_excel(ruta_plantilla)
