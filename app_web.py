@@ -289,66 +289,62 @@ with tab_perfiles:
                     sem_ver = st.radio("Ver semana:", [1, 2, 3, 4], horizontal=True, key=f"ver_sem_plan_{id_plan_sel}")
                     ses_sem = [s for s in sesiones if int(s.get("semana", 1)) == sem_ver]
 
-                    if ses_sem:
-                        dias = sorted({(s.get("dia") or "Sin día").strip() for s in ses_sem})
-                        for dia in dias:
-                            ses_dia = [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia]
-                            estado_actual = ses_dia[0].get("estado", "pendiente") if ses_dia else "pendiente"
-                            es_lista = estado_actual == "terminada"
+                   if ses_sem:
+    dias = sorted({(s.get("dia") or "Sin día").strip() for s in ses_sem})
+    for dia in dias:
+        ses_dia = [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia]
+        estado_actual = (ses_dia[0].get("estado") or "pendiente").strip().lower() if ses_dia else "pendiente"
+        es_lista = estado_actual == "terminada"
 
-                            col_d1, col_d2 = st.columns([6, 2])
-                        with col_d1:
-                            badge_txt = "✅ Terminada" if es_lista else "⏳ Pendiente"
-                            st.markdown(f'<div class="pf-day-title">{dia} · {badge_txt}</div>', unsafe_allow_html=True)
-                        with col_d2:
-                            etiqueta_btn = "Marcar pendiente" if es_lista else "Marcar lista"
-                            if st.button(etiqueta_btn, key=f"toggle_dia_{id_plan_sel}_{sem_ver}_{dia}"):
-                                nuevo_estado = "pendiente" if es_lista else "terminada"
-                                sb_db.marcar_estado_sesion_dia(id_plan_sel, sem_ver, dia, nuevo_estado)
-                                st.rerun()
-                            for s in [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia]:
-                                sid = s["id"]
-                                detalle = f"{s.get('series', '')}x{s.get('reps', '')}"
-                                if s.get("carga"):
-                                    detalle += f" · {s['carga']}"
-                                if s.get("rpe_rir"):
-                                    detalle += f" · {s['rpe_rir']}"
-                                if s.get("notas"):
-                                    detalle += f" · {s['notas']}"
+        col_d1, col_d2 = st.columns([6, 2])
+        with col_d1:
+            badge_txt = "✅ Terminada" if es_lista else "⏳ Pendiente"
+            st.markdown(f'<div class="pf-day-title">{dia} · {badge_txt}</div>', unsafe_allow_html=True)
+        with col_d2:
+            etiqueta_btn = "Marcar pendiente" if es_lista else "Marcar lista"
+            if st.button(etiqueta_btn, key=f"toggle_dia_{id_plan_sel}_{sem_ver}_{dia}"):
+                nuevo_estado = "pendiente" if es_lista else "terminada"
+                sb_db.marcar_estado_sesion_dia(id_plan_sel, sem_ver, dia, nuevo_estado)
+                st.rerun()
 
-                                col_card, col_del = st.columns([8, 2])
-                                with col_card:
-                                    st.markdown(
-                                        f"""
-                                        <div class="pf-session-card">
-                                            <div><strong>{s.get('ejercicio', '')}</strong></div>
-                                            <div class="pf-session-meta">{detalle}</div>
-                                        </div>
-                                        """,
-                                        unsafe_allow_html=True,
-                                    )
-                                with col_del:
-                                    confirm_key = f"confirm_del_ses_{sid}"
-                                    if st.session_state.get(confirm_key):
-                                        if st.button("Confirmar", key=f"ok_del_{sid}", type="secondary"):
-                                            sb_db.eliminar_ejercicio_sesion(sid)
-                                            st.session_state.pop(confirm_key, None)
-                                            st.rerun()
-                                        if st.button("Cancelar", key=f"no_del_{sid}", type="secondary"):
-                                            st.session_state.pop(confirm_key, None)
-                                            st.rerun()
-                                    else:
-                                        if st.button("Borrar", key=f"ask_del_{sid}", type="secondary", help="Eliminar ejercicio"):
-                                            st.session_state[confirm_key] = True
-                                            st.rerun()
-                    else:
-                        st.info(f"Sin ejercicios en la Semana {sem_ver}.")
+        # Este bucle va AL NIVEL de col_d1/col_d2, NO dentro de `with col_d2:`
+        for s in ses_dia:
+            sid = s["id"]
+            detalle = f"{s.get('series', '')}x{s.get('reps', '')}"
+            if s.get("carga"):
+                detalle += f" · {s['carga']}"
+            if s.get("rpe_rir"):
+                detalle += f" · {s['rpe_rir']}"
+            if s.get("notas"):
+                detalle += f" · {s['notas']}"
+
+            col_card, col_del = st.columns([8, 2])
+            with col_card:
+                st.markdown(
+                    f"""
+                    <div class="pf-session-card">
+                        <div><strong>{s.get('ejercicio', '')}</strong></div>
+                        <div class="pf-session-meta">{detalle}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            with col_del:
+                confirm_key = f"confirm_del_ses_{sid}"
+                if st.session_state.get(confirm_key):
+                    if st.button("Confirmar", key=f"ok_del_{sid}", type="secondary"):
+                        sb_db.eliminar_ejercicio_sesion(sid)
+                        st.session_state.pop(confirm_key, None)
+                        st.rerun()
+                    if st.button("Cancelar", key=f"no_del_{sid}", type="secondary"):
+                        st.session_state.pop(confirm_key, None)
+                        st.rerun()
                 else:
-                    st.info("Este plan todavía no tiene sesiones cargadas.")
-
-    except Exception as e:
-        st.error(f"Error al cargar perfiles desde Supabase: {e}")
-
+                    if st.button("Borrar", key=f"ask_del_{sid}", type="secondary", help="Eliminar ejercicio"):
+                        st.session_state[confirm_key] = True
+                        st.rerun()
+else:
+    st.info(f"Sin ejercicios en la Semana {sem_ver}.")
 # ==========================================
 # PESTAÑA 1: BIBLIOTECA DE EJERCICIOS
 # ==========================================
