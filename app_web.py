@@ -5,6 +5,8 @@ import os
 import database.db_manager as db
 import core.exportador_pdf as pdf_exp
 import database.supabase_db as sb_db
+import io
+import re
 
 from pathlib import Path
 from ui.estilos import aplicar_estilos, render_hero, render_kpis
@@ -290,7 +292,20 @@ with tab_perfiles:
                     if ses_sem:
                         dias = sorted({(s.get("dia") or "Sin día").strip() for s in ses_sem})
                         for dia in dias:
-                            st.markdown(f'<div class="pf-day-title">{dia}</div>', unsafe_allow_html=True)
+                            ses_dia = [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia]
+                            estado_actual = ses_dia[0].get("estado", "pendiente") if ses_dia else "pendiente"
+                            es_lista = estado_actual == "terminada"
+
+                            col_d1, col_d2 = st.columns([6, 2])
+                        with col_d1:
+                            badge_txt = "✅ Terminada" if es_lista else "⏳ Pendiente"
+                            st.markdown(f'<div class="pf-day-title">{dia} · {badge_txt}</div>', unsafe_allow_html=True)
+                        with col_d2:
+                            etiqueta_btn = "Marcar pendiente" if es_lista else "Marcar lista"
+                            if st.button(etiqueta_btn, key=f"toggle_dia_{id_plan_sel}_{sem_ver}_{dia}"):
+                                nuevo_estado = "pendiente" if es_lista else "terminada"
+                                sb_db.marcar_estado_sesion_dia(id_plan_sel, sem_ver, dia, nuevo_estado)
+                                st.rerun()
                             for s in [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia]:
                                 sid = s["id"]
                                 detalle = f"{s.get('series', '')}x{s.get('reps', '')}"
@@ -532,55 +547,93 @@ with tab_imp:
 # ==========================================
 with tab_exp:
     st.markdown("### Exportar Sesión a PDF")
-    try:
-        conn = db.get_connection()
-        tablas = pd.read_sql_query(
-            "SELECT name FROM sqlite_master WHERE type='table';", conn
-        )["name"].tolist()
+    perfiles_exp = sb_db.obtener_perfiles() or []
+    if not perfiles_exp:
+        st.info("Aún no hay perfiles creados.")
+    else:
+        mapa_p = {p["id"]: p for p in perfiles_exp}
+        id_p = st.selectbox(
+            "Atleta",
+            list(mapa_p.keys()),
+            format_func=lambda pid: mapa_p[pid]["nombre"],
+            key="exp_perfil",
+        )
+        planes_exp = sb_db.obtener_planes(id_p) or []
+        if not planes_exp:
+            st.info("Este atleta no tiene planes creados.")
+        else:
+            mapa_pl = {pl["id"]: pl for pl in planes_exp}
+            id_pl = st.selectbox(
+                "Plan",
+                list(mapa_pl.keys()),
+                format_func=lambda plid: f"{mapa_pl[plid]['nombre_plan']} ({mapa_pl[plid].get('modelo', '')})",
+                key="exp_plan",
+            )
+            ses_exp = sb_db.obtener_sesiones_plan(id_pl) or []
+            if not ses_exp:
+                st.info("Aún no hay sesiones cargadas en este plan.")
+            else:
+                semanas_disp = sorted({int(s.get("semana", 1)) for s in ses_exp})
+                sem_exp = st.selectbox("Semana", semanas_disp, key="exp_sem")
+                dias_disp = sorted({
+                    (s.get("dia") or "Día 1").strip()
+                    for s in ses_exp
+                    if int(s.get("semana", 1)) == sem_exp
+                })
+                dia_exp = st.selectbox("Sesión / Día", ["Todas"] + dias_disp, key="exp_dia")
 
-        if "sesiones" in tablas:
-            df_ses = pd.read_sql_query("SELECT * FROM sesiones", conn)
-            conn.close()
+                filas_pdf = [
+                    s for s in ses_exp
+                    if int(s.get("semana", 1)) == sem_exp
+                    and (dia_exp == "Todas" or (s.get("dia") or "").strip() == dia_exp)
+                ]
 
-            if not df_ses.empty:
-                # Detectar columna de ID (usualmente 'id' o 'id_sesion')
-                col_id = "id" if "id" in df_ses.columns else df_ses.columns[0]
-                opciones = df_ses[col_id].tolist()
+                df_exp = pd.DataFrame(filas_pdf)
+                for col_def, val_def in [("estado", "pendiente"), ("notas", ""), ("rpe_rir", ""), ("carga", "")]:
+                    if col_def not in df_exp.columns:
+                        df_exp[col_def] = val_def
+                cols_exp = [c for c in ["dia", "ejercicio", "series", "reps", "carga", "rpe_rir", "estado", "notas"] if c in df_exp.columns]
+                st.dataframe(df_exp[cols_exp], use_container_width=True, hide_index=True)
 
-                id_sel = st.selectbox(
-                    "Selecciona el ID de la sesión",
-                    opciones,
-                    format_func=lambda x: f"Sesión #{x}"
-                )
+                firma_equipo = (st.session_state.get("nombre_equipo_pf") or "C&C · Ciencia y Entrenamiento").strip()
+                atleta_nombre = mapa_p[id_p]["nombre"]
+                plan_info = mapa_pl[id_pl]
+                slug_dia = re.sub(r"[^a-zA-Z0-9_-]+", "_", dia_exp.lower()).strip("_") or "todas"
+                nombre_archivo = f"plan_{id_pl}_sem{sem_exp}_{slug_dia}.pdf"
 
-                if st.button("📄 Generar PDF de la sesión", type="primary"):
-                    ruta_pdf = f"sesion_{id_sel}.pdf"
+                pdf_state_key = f"pdf_bytes_{id_pl}_{sem_exp}_{slug_dia}"
+                pdf_name_key = f"pdf_name_{id_pl}_{sem_exp}_{slug_dia}"
+
+                if st.button("📄 Generar PDF de la sesión", type="primary", key="btn_gen_pdf_sb"):
                     try:
-                        pdf_exp.exportar_sesion_pdf(RUTA_DB, int(id_sel), ruta_pdf)
-                        with open(ruta_pdf, "rb") as f:
-                            st.download_button(
-                                label=f"⬇️ Descargar sesion_{id_sel}.pdf",
-                                data=f.read(),
-                                file_name=f"sesion_{id_sel}.pdf",
-                                mime="application/pdf"
-                            )
+                        buf = io.BytesIO()
+                        pdf_exp.exportar_sesion_supabase_pdf(
+                            salida_pdf=buf,
+                            atleta=mapa_p[id_p],
+                            plan=plan_info,
+                            semana=sem_exp,
+                            dia=dia_exp,
+                            filas=filas_pdf,
+                            firma_equipo=firma_equipo,
+                            logo_path=logo_path,
+                        )
+                        st.session_state[pdf_state_key] = buf.getvalue()
+                        st.session_state[pdf_name_key] = nombre_archivo
                         st.success("PDF generado correctamente.")
                     except Exception as e:
                         st.error(f"Error al generar el PDF: {e}")
-                    finally:
-                        if os.path.exists(ruta_pdf):
-                            os.remove(ruta_pdf)
-            else:
-                st.info("Aún no hay sesiones creadas en la base de datos.")
-        else:
-            conn.close()
-            st.warning(f"No se encontró la tabla 'sesiones'. Tablas disponibles: {tablas}")
-    except Exception as e:
-        st.error(f"Error al consultar las sesiones: {e}")
+
+                if pdf_state_key in st.session_state:
+                    st.download_button(
+                        label=f"⬇️ Descargar {st.session_state[pdf_name_key]}",
+                        data=st.session_state[pdf_state_key],
+                        file_name=st.session_state[pdf_name_key],
+                        mime="application/pdf",
+                        key=f"dl_{pdf_state_key}",
+                    )
 
     st.divider()
-    st.markdown("### Plantilla de Excel")
-    if st.button("📋 Generar plantilla_ejercicios.xlsx"):
+    st.markdown("### Plantilla de Excel")    if st.button("📋 Generar plantilla_ejercicios.xlsx"):
         ruta_plantilla = "plantilla_ejercicios.xlsx"
         try:
             db.exportar_plantilla_excel(ruta_plantilla)
