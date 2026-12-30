@@ -178,6 +178,31 @@ def subir_imagen_ejercicio(archivo_bytes: bytes, nombre_archivo: str, bucket: st
     content_type = "image/png" if ext == "png" else "image/jpeg"
     sb.storage.from_(bucket).upload(
         path=ruta,
+
+def obtener_todas_las_sesiones_plan():
+    sb = get_supabase()
+    res = (
+        sb.table("sesiones_plan")
+        .select("*")
+        .order("plan_id")
+        .order("semana")
+        .order("id")
+        .execute()
+    )
+    return res.data or []
+
+def marcar_estado_sesion_dia(plan_id: int, semana: int, dia: str, estado: str):
+    sb = get_supabase()
+    completada_at = "now()" if estado == "terminada" else None
+    return (
+        sb.table("sesiones_plan")
+        .update({"estado": estado, "completada_at": completada_at})
+        .eq("plan_id", int(plan_id))
+        .eq("semana", int(semana))
+        .eq("dia", dia)
+        .execute()
+    )
+
         file=archivo_bytes,
         file_options={"content-type": content_type}
     )
