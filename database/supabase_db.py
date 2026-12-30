@@ -11,10 +11,12 @@ def get_supabase() -> Client:
     key = st.secrets["SUPABASE_KEY"]
     return create_client(url, key)
 
+
 def obtener_ejercicios():
     sb = get_supabase()
     res = sb.table("ejercicios").select("*").order("id", desc=True).execute()
     return res.data
+
 
 def subir_foto(archivo_foto, nombre_ejercicio: str) -> str:
     if archivo_foto is None:
@@ -27,6 +29,7 @@ def subir_foto(archivo_foto, nombre_ejercicio: str) -> str:
     sb.storage.from_("ejercicios").upload(ruta, datos, {"content-type": tipo})
     return sb.storage.from_("ejercicios").get_public_url(ruta)
 
+
 def agregar_ejercicio(nombre, categoria, grupo_muscular, descripcion, imagen_url=""):
     sb = get_supabase()
     datos = {
@@ -38,11 +41,13 @@ def agregar_ejercicio(nombre, categoria, grupo_muscular, descripcion, imagen_url
     }
     return sb.table("ejercicios").insert(datos).execute()
 
+
 def _val(row, col):
     if col in row and pd.notna(row[col]):
         texto = str(row[col]).strip()
         return "" if texto.lower() == "nan" else texto
     return ""
+
 
 def importar_lote_ejercicios(df: pd.DataFrame) -> int:
     sb = get_supabase()
@@ -75,11 +80,13 @@ def importar_lote_ejercicios(df: pd.DataFrame) -> int:
     sb.table("ejercicios").insert(registros).execute()
     return len(registros)
 
+
 # --- PERFILES / ATLETAS ---
 def obtener_perfiles():
     sb = get_supabase()
     res = sb.table("perfiles").select("*").order("id", desc=True).execute()
     return res.data
+
 
 def crear_perfil(nombre, objetivo="", dias_semana=4, notas=""):
     sb = get_supabase()
@@ -90,15 +97,18 @@ def crear_perfil(nombre, objetivo="", dias_semana=4, notas=""):
         "notas": notas.strip()
     }).execute()
 
+
 def eliminar_perfil(perfil_id: int):
     sb = get_supabase()
     return sb.table("perfiles").delete().eq("id", perfil_id).execute()
+
 
 # --- PLANES MENSUALES ---
 def obtener_planes(perfil_id: int):
     sb = get_supabase()
     res = sb.table("planes").select("*").eq("perfil_id", perfil_id).order("id", desc=True).execute()
     return res.data
+
 
 def crear_plan(perfil_id: int, nombre_plan: str, modelo="Ondulante"):
     sb = get_supabase()
@@ -107,11 +117,7 @@ def crear_plan(perfil_id: int, nombre_plan: str, modelo="Ondulante"):
         "nombre_plan": nombre_plan.strip(),
         "modelo": modelo
     }).execute()
-    if not registros:
-        return 0
 
-    sb.table("ejercicios").insert(registros).execute()
-    return len(registros)
 
 # --- SESIONES SEMANALES DENTRO DE CADA PLAN ---
 def obtener_sesiones_plan(plan_id: int):
@@ -125,6 +131,7 @@ def obtener_sesiones_plan(plan_id: int):
         .execute()
     )
     return res.data
+
 
 def agregar_ejercicio_sesion(plan_id, semana, dia, ejercicio, series, reps, carga="", rpe_rir="", notas=""):
     sb = get_supabase()
@@ -140,9 +147,11 @@ def agregar_ejercicio_sesion(plan_id, semana, dia, ejercicio, series, reps, carg
         "notas": str(notas).strip()
     }).execute()
 
+
 def eliminar_ejercicio_sesion(sesion_id: int):
     sb = get_supabase()
     return sb.table("sesiones_plan").delete().eq("id", int(sesion_id)).execute()
+
 
 # --- REGISTRO HISTÓRICO DE 1RM POR ATLETA ---
 def obtener_registros_1rm(perfil_id: int):
@@ -157,6 +166,7 @@ def obtener_registros_1rm(perfil_id: int):
     )
     return res.data
 
+
 def guardar_registro_1rm(perfil_id, ejercicio, peso, reps, rm_estimado):
     sb = get_supabase()
     return sb.table("registros_1rm").insert({
@@ -166,6 +176,7 @@ def guardar_registro_1rm(perfil_id, ejercicio, peso, reps, rm_estimado):
         "reps": int(reps),
         "rm_estimado": round(float(rm_estimado), 1)
     }).execute()
+
 
 def subir_imagen_ejercicio(archivo_bytes: bytes, nombre_archivo: str, bucket: str = "ejercicios") -> str:
     """Sube una imagen a Supabase Storage y devuelve su URL pública."""
@@ -178,6 +189,17 @@ def subir_imagen_ejercicio(archivo_bytes: bytes, nombre_archivo: str, bucket: st
     content_type = "image/png" if ext == "png" else "image/jpeg"
     sb.storage.from_(bucket).upload(
         path=ruta,
+        file=archivo_bytes,
+        file_options={"content-type": content_type}
+    )
+    return sb.storage.from_(bucket).get_public_url(ruta)
+
+
+def actualizar_ejercicio(ej_id: int, datos: dict):
+    """Actualiza los campos indicados de un ejercicio existente en Supabase."""
+    sb = get_supabase()
+    return sb.table("ejercicios").update(datos).eq("id", int(ej_id)).execute()
+
 
 def obtener_todas_las_sesiones_plan():
     sb = get_supabase()
@@ -191,6 +213,7 @@ def obtener_todas_las_sesiones_plan():
     )
     return res.data or []
 
+
 def marcar_estado_sesion_dia(plan_id: int, semana: int, dia: str, estado: str):
     sb = get_supabase()
     completada_at = "now()" if estado == "terminada" else None
@@ -202,14 +225,3 @@ def marcar_estado_sesion_dia(plan_id: int, semana: int, dia: str, estado: str):
         .eq("dia", dia)
         .execute()
     )
-
-        file=archivo_bytes,
-        file_options={"content-type": content_type}
-    )
-    return sb.storage.from_(bucket).get_public_url(ruta)
-
-def actualizar_ejercicio(ej_id: int, datos: dict):
-    """Actualiza los campos indicados de un ejercicio existente en Supabase."""
-    sb = get_supabase()
-    return sb.table("ejercicios").update(datos).eq("id", int(ej_id)).execute()
-
