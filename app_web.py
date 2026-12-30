@@ -345,6 +345,8 @@ with tab_perfiles:
                                         st.rerun()
                 else:
                     st.info(f"Sin ejercicios en la Semana {sem_ver}.")
+    except Exception as e:
+        st.error(f"Error al cargar perfiles desde Supabase: {e}")
 # ==========================================
 # PESTAÑA 1: BIBLIOTECA DE EJERCICIOS
 # ==========================================
