@@ -623,14 +623,22 @@ with tab_exp:
                         st.error(f"Error al generar el PDF: {e}")
 
                 if pdf_state_key in st.session_state:
-                    st.download_button(
-                        label=f"⬇️ Descargar {st.session_state[pdf_name_key]}",
-                        data=st.session_state[pdf_state_key],
-                        file_name=st.session_state[pdf_name_key],
-                        mime="application/pdf",
-                        key=f"dl_{pdf_state_key}",
-                    )
-
+                    col_dl_pdf, col_del_pdf = st.columns([4, 1])
+                    with col_dl_pdf:
+                        st.download_button(
+                            label=f"⬇️ Descargar {st.session_state[pdf_name_key]}",
+                            data=st.session_state[pdf_state_key],
+                            file_name=st.session_state[pdf_name_key],
+                            mime="application/pdf",
+                            key=f"dl_{pdf_state_key}",
+                            use_container_width=True,
+                        )
+                    with col_del_pdf:
+                        if st.button("🗑️ Borrar PDF", key=f"del_{pdf_state_key}", use_container_width=True):
+                            st.session_state.pop(pdf_state_key, None)
+                            st.session_state.pop(pdf_name_key, None)
+                            st.rerun()
+                    
     st.divider()
     st.markdown("### Plantilla de Excel")   
     xlsx_state_key = f"xlsx_bytes_{id_pl}_{sem_exp}_{slug_dia}"
@@ -656,13 +664,21 @@ with tab_exp:
             st.error(f"Error al generar el Excel: {e}")
 
     if xlsx_state_key in st.session_state:
-        st.download_button(
-            label=f"⬇️ Descargar {st.session_state[xlsx_name_key]}",
-            data=st.session_state[xlsx_state_key],
-            file_name=st.session_state[xlsx_name_key],
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            key=f"dl_{xlsx_state_key}",
-        )
+        col_dl_xlsx, col_del_xlsx = st.columns([4, 1])
+        with col_dl_xlsx:
+            st.download_button(
+                label=f"⬇️ Descargar {st.session_state[xlsx_name_key]}",
+                data=st.session_state[xlsx_state_key],
+                file_name=st.session_state[xlsx_name_key],
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key=f"dl_{xlsx_state_key}",
+                use_container_width=True,
+            )
+        with col_del_xlsx:
+            if st.button("🗑️ Borrar Excel", key=f"del_{xlsx_state_key}", use_container_width=True):
+                st.session_state.pop(xlsx_state_key, None)
+                st.session_state.pop(xlsx_name_key, None)
+                st.rerun()
 
 # ==========================================
 # PESTAÑA 4: CALCULADORA 1RM (BRZYCKI)
