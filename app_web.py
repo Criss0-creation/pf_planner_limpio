@@ -4,6 +4,7 @@ import pandas as pd
 import os
 import database.db_manager as db
 import core.exportador_pdf as pdf_exp
+import core.exportador_excel as xlsx_exp
 import database.supabase_db as sb_db
 import io
 import re
@@ -632,19 +633,36 @@ with tab_exp:
 
     st.divider()
     st.markdown("### Plantilla de Excel")   
-    if st.button("📋 Generar plantilla_ejercicios.xlsx"):
-        ruta_plantilla = "plantilla_ejercicios.xlsx"
+    xlsx_state_key = f"xlsx_bytes_{id_pl}_{sem_exp}_{slug_dia}"
+    xlsx_name_key = f"xlsx_name_{id_pl}_{sem_exp}_{slug_dia}"
+    nombre_xlsx = f"plan_{id_pl}_sem{sem_exp}_{slug_dia}.xlsx"
+
+    if st.button("📊 Generar Excel de la sesión", key="btn_gen_xlsx_sb"):
         try:
-            db.exportar_plantilla_excel(ruta_plantilla)
-            with open(ruta_plantilla, "rb") as f:
-                st.download_button(
-                    label="⬇️ Descargar Excel",
-                    data=f.read(),
-                    file_name="plantilla_ejercicios.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                )
+            buf_xlsx = io.BytesIO()
+            xlsx_exp.exportar_sesion_supabase_excel(
+                salida_xlsx=buf_xlsx,
+                atleta=mapa_p[id_p],
+                plan=plan_info,
+                semana=sem_exp,
+                dia=dia_exp,
+                filas=filas_pdf,
+                firma_equipo=firma_equipo,
+            )
+            st.session_state[xlsx_state_key] = buf_xlsx.getvalue()
+            st.session_state[xlsx_name_key] = nombre_xlsx
+            st.success("Excel generado correctamente.")
         except Exception as e:
-            st.error(f"Error al generar la plantilla: {e}")
+            st.error(f"Error al generar el Excel: {e}")
+
+    if xlsx_state_key in st.session_state:
+        st.download_button(
+            label=f"⬇️ Descargar {st.session_state[xlsx_name_key]}",
+            data=st.session_state[xlsx_state_key],
+            file_name=st.session_state[xlsx_name_key],
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            key=f"dl_{xlsx_state_key}",
+        )
 
 # ==========================================
 # PESTAÑA 4: CALCULADORA 1RM (BRZYCKI)
