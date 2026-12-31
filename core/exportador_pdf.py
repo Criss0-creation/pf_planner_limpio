@@ -1,4 +1,6 @@
 import io
+from collections import defaultdict
+from html import escape
 from pathlib import Path
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
@@ -6,6 +8,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import (
     Image as RLImage,
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -17,7 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 LOGO_EQUIPO_DEFAULT = BASE_DIR / "assets" / "logo_equipo.png"
 
 
-def _resolver_logo(logo_path=None) -> Path | None:
+def _resolver_logo(logo_path=None):
     if logo_path is not None:
         p = Path(logo_path)
         if p.exists():
@@ -59,17 +62,34 @@ def _construir_header_equipo(
     )
 
     texto_der = [
-        Paragraph(f"<b>{firma_equipo}</b>", estilo_firma),
-        Paragraph(titulo_doc, estilo_titulo),
+        Paragraph(f"<b>{escape(firma_equipo)}</b>", estilo_firma),
+        Paragraph(escape(titulo_doc), estilo_titulo),
     ]
     if subtitulo_doc:
-        texto_der.append(Paragraph(subtitulo_doc, estilo_sub))
+        texto_der.append(Paragraph(escape(subtitulo_doc), estilo_sub))
 
     logo_real = _resolver_logo(logo_path)
     if logo_real is not None:
-        img = RLImage(str(logo_real), width=0.75 * inch, height=0.75 * inch)
-        img.hAlign = "LEFT"
-        tabla_header = Table([[img, texto_der]], colWidths=[0.95 * inch, None])
+        img = RLImage(str(logo_real), width=0.68 * inch, height=0.68 * inch)
+        img.hAlign = "CENTER"
+
+        # Pastilla oscura para que los logos blancos resalten sobre fondo blanco
+        caja_logo = Table([[img]], colWidths=[0.84 * inch], rowHeights=[0.84 * inch])
+        caja_logo.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#0F172A")),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+
+        tabla_header = Table([[caja_logo, texto_der]], colWidths=[0.98 * inch, None])
         tabla_header.setStyle(
             TableStyle(
                 [
@@ -77,17 +97,17 @@ def _construir_header_equipo(
                     ("LEFTPADDING", (0, 0), (-1, -1), 0),
                     ("RIGHTPADDING", (0, 0), (-1, -1), 6),
                     ("TOPPADDING", (0, 0), (-1, -1), 0),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-                    ("LINEBELOW", (0, 0), (-1, 0), 1.2, colors.HexColor("#10B981")),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+                    ("LINEBELOW", (0, 0), (-1, 0), 1.5, colors.HexColor("#10B981")),
                 ]
             )
         )
-        return [tabla_header, Spacer(1, 10)]
+        return [tabla_header, Spacer(1, 12)]
 
     return [
-        Paragraph(f"<b>{firma_equipo}</b>", estilo_firma),
-        Paragraph(titulo_doc, estilo_titulo),
-        Spacer(1, 8),
+        Paragraph(f"<b>{escape(firma_equipo)}</b>", estilo_firma),
+        Paragraph(escape(titulo_doc), estilo_titulo),
+        Spacer(1, 10),
     ]
 
 
@@ -98,18 +118,13 @@ def _dibujar_pie_pagina(canvas, doc, firma_equipo: str):
 
     ancho, _ = letter
     margen_x = doc.leftMargin
-    y = 0.55 * inch
+    y = 0.48 * inch
 
-    canvas.drawString(margen_x, y, f"Firmado por {firma_equipo}")
+    canvas.drawString(margen_x, y, f"Plan elaborado por {firma_equipo}")
     canvas.drawRightString(
         ancho - doc.rightMargin, y, f"Página {canvas.getPageNumber()}"
     )
     canvas.restoreState()
-
-
-def _formatear_estado(estado_raw: str | None) -> str:
-    val = (estado_raw or "pendiente").strip().lower()
-    return "Terminada" if val == "terminada" else "Pendiente"
 
 
 def exportar_sesion_supabase_pdf(
@@ -118,37 +133,30 @@ def exportar_sesion_supabase_pdf(
     plan: dict,
     semana: int,
     dia: str,
-    filas: list[dict],
+    filas: list,
     firma_equipo: str = "C&C · Ciencia y Entrenamiento",
     logo_path=None,
 ):
-    """Genera un PDF en memoria (BytesIO) o archivo con logo, firma y tabla de sesiones."""
+    """Genera un PDF visual y agrupado por día para el deportista, sin columna Estado."""
     firma_limpia = (firma_equipo or "C&C · Ciencia y Entrenamiento").strip()
     atleta_nombre = (atleta.get("nombre") or "Atleta").strip()
     nombre_plan = (plan.get("nombre_plan") or "Plan").strip()
     modelo_plan = (plan.get("modelo") or "").strip()
 
-    estados_dia = {_formatear_estado(f.get("estado")) for f in filas}
-    if len(estados_dia) == 1:
-        estado_resumen = next(iter(estados_dia))
-    elif estados_dia:
-        estado_resumen = "Mixto (Pendiente / Terminada)"
-    else:
-        estado_resumen = "Pendiente"
-
     subtitulo = (
         f"Plan: {nombre_plan}"
         + (f" ({modelo_plan})" if modelo_plan else "")
-        + f" · Semana {semana} · Día: {dia} · Estado: {estado_resumen}"
+        + f"  |  Semana {semana}"
+        + (f"  |  Sesión: {dia}" if dia != "Todas" else "  |  Semana completa")
     )
 
     doc = SimpleDocTemplate(
         salida_pdf,
         pagesize=letter,
-        leftMargin=0.6 * inch,
-        rightMargin=0.6 * inch,
-        topMargin=0.6 * inch,
-        bottomMargin=0.85 * inch,
+        leftMargin=0.55 * inch,
+        rightMargin=0.55 * inch,
+        topMargin=0.55 * inch,
+        bottomMargin=0.75 * inch,
     )
     styles = getSampleStyleSheet()
 
@@ -156,82 +164,121 @@ def exportar_sesion_supabase_pdf(
     story.extend(
         _construir_header_equipo(
             styles=styles,
-            titulo_doc=f"Sesión de Entrenamiento — {atleta_nombre}",
+            titulo_doc=f"Plan de Entrenamiento — {atleta_nombre}",
             subtitulo_doc=subtitulo,
             firma_equipo=firma_limpia,
             logo_path=logo_path,
         )
     )
 
-    estilo_celda = ParagraphStyle(
-        "CeldaPDF",
-        parent=styles["Normal"],
-        fontSize=8.5,
-        leading=11,
-        textColor=colors.HexColor("#0F172A"),
+    estilo_dia = ParagraphStyle(
+        "BannerDia",
+        parent=styles["Heading2"],
+        fontSize=10.5,
+        leading=13,
+        textColor=colors.white,
     )
     estilo_head = ParagraphStyle(
         "HeadPDF",
         parent=styles["Normal"],
         fontSize=8.5,
         leading=11,
-        textColor=colors.white,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    estilo_celda = ParagraphStyle(
+        "CeldaPDF",
+        parent=styles["Normal"],
+        fontSize=8.8,
+        leading=11.5,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    estilo_ej = ParagraphStyle(
+        "EjPDF",
+        parent=styles["Normal"],
+        fontSize=9,
+        leading=11.5,
+        textColor=colors.HexColor("#0F172A"),
     )
 
-    encabezados = [
-        Paragraph("<b>Día</b>", estilo_head),
-        Paragraph("<b>Ejercicio</b>", estilo_head),
-        Paragraph("<b>Series</b>", estilo_head),
-        Paragraph("<b>Reps</b>", estilo_head),
-        Paragraph("<b>Carga</b>", estilo_head),
-        Paragraph("<b>RPE/RIR</b>", estilo_head),
-        Paragraph("<b>Estado</b>", estilo_head),
-        Paragraph("<b>Notas</b>", estilo_head),
-    ]
-
-    data = [encabezados]
+    # Agrupar por día respetando orden alfabético ("Día 1", "Día 2", "Día 3"...)
+    grupos = defaultdict(list)
     for f in filas:
-        data.append(
-            [
-                Paragraph(str(f.get("dia") or ""), estilo_celda),
-                Paragraph(str(f.get("ejercicio") or ""), estilo_celda),
-                Paragraph(str(f.get("series") or ""), estilo_celda),
-                Paragraph(str(f.get("reps") or ""), estilo_celda),
-                Paragraph(str(f.get("carga") or "-"), estilo_celda),
-                Paragraph(str(f.get("rpe_rir") or "-"), estilo_celda),
-                Paragraph(_formatear_estado(f.get("estado")), estilo_celda),
-                Paragraph(str(f.get("notas") or "-"), estilo_celda),
-            ]
-        )
+        clave_dia = (f.get("dia") or "Sin día").strip()
+        grupos[clave_dia].append(f)
 
+    # Ancho útil total = 8.5 - 1.1 = 7.4 inches
     anchos = [
-        0.75 * inch,
-        1.75 * inch,
-        0.55 * inch,
-        0.55 * inch,
-        0.75 * inch,
-        0.75 * inch,
-        0.85 * inch,
-        1.15 * inch,
+        2.35 * inch,  # Ejercicio
+        0.65 * inch,  # Series
+        0.75 * inch,  # Reps
+        1.00 * inch,  # Carga
+        0.75 * inch,  # RPE/RIR
+        1.90 * inch,  # Pausa / Indicaciones
     ]
-    tabla = Table(data, colWidths=anchos, repeatRows=1)
-    tabla.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-                ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-            ]
-        )
-    )
 
-    story.append(tabla)
-    story.append(Spacer(1, 16))
+    for clave_dia in sorted(grupos.keys()):
+        bloque = []
+
+        # Banner de día
+        banner = Table(
+            [[Paragraph(f"<b>{escape(clave_dia.upper())}</b>", estilo_dia)]],
+            colWidths=[7.4 * inch],
+        )
+        banner.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#0F766E")),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ]
+            )
+        )
+        bloque.append(banner)
+
+        encabezados = [
+            Paragraph("<b>Ejercicio</b>", estilo_head),
+            Paragraph("<b>Series</b>", estilo_head),
+            Paragraph("<b>Reps</b>", estilo_head),
+            Paragraph("<b>Carga</b>", estilo_head),
+            Paragraph("<b>RPE/RIR</b>", estilo_head),
+            Paragraph("<b>Pausa / Indicaciones</b>", estilo_head),
+        ]
+
+        data = [encabezados]
+        for f in grupos[clave_dia]:
+            data.append(
+                [
+                    Paragraph(f"<b>{escape(str(f.get('ejercicio') or ''))}</b>", estilo_ej),
+                    Paragraph(escape(str(f.get("series") or "-")), estilo_celda),
+                    Paragraph(escape(str(f.get("reps") or "-")), estilo_celda),
+                    Paragraph(escape(str(f.get("carga") or "-")), estilo_celda),
+                    Paragraph(escape(str(f.get("rpe_rir") or "-")), estilo_celda),
+                    Paragraph(escape(str(f.get("notas") or "-")), estilo_celda),
+                ]
+            )
+
+        tabla = Table(data, colWidths=anchos, repeatRows=1, splitByRow=0)
+        tabla.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2E8F0")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ALIGN", (1, 0), (4, -1), "CENTER"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        bloque.append(tabla)
+        bloque.append(Spacer(1, 14))
+
+        story.append(KeepTogether(bloque))
 
     estilo_cierre = ParagraphStyle(
         "CierrePDF",
@@ -239,7 +286,7 @@ def exportar_sesion_supabase_pdf(
         fontSize=9,
         textColor=colors.HexColor("#334155"),
     )
-    story.append(Paragraph(f"<b>Firma técnica:</b> {firma_limpia}", estilo_cierre))
+    story.append(Paragraph(f"<b>Firma técnica:</b> {escape(firma_limpia)}", estilo_cierre))
 
     def _on_page(canvas, d):
         _dibujar_pie_pagina(canvas, d, firma_limpia)
