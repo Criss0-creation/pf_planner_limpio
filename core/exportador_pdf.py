@@ -1,90 +1,251 @@
-import os
-from reportlab.lib.pagesizes import letter
+import io
+from pathlib import Path
 from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as RLImage
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from database.db_manager import get_connection, resolver_ruta_imagen
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import (
+    Image as RLImage,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
-def exportar_sesion_pdf(db_path: str, id_sesion: int, ruta_salida: str) -> str:
-    conn = get_connection(db_path)
-    cur = conn.cursor()
+BASE_DIR = Path(__file__).resolve().parent.parent
+LOGO_EQUIPO_DEFAULT = BASE_DIR / "assets" / "logo_equipo.png"
 
-    cur.execute("""
-        SELECT s.*, pm.titulo_mes, a.nombre AS atleta_nombre
-        FROM sesiones s
-        JOIN semanas_plan sp ON s.id_semana = sp.id_semana
-        JOIN planes_mensuales pm ON sp.id_plan = pm.id_plan
-        JOIN atletas a ON pm.id_atleta = a.id_atleta
-        WHERE s.id_sesion = ?
-    """, (id_sesion,))
-    ses = cur.fetchone()
 
-    cur.execute("""
-        SELECT pe.*, e.nombre, e.ejecucion, e.errores_frecuentes, e.imagen_path
-        FROM prescripcion_ejercicios pe
-        JOIN ejercicios e ON pe.id_ejercicio = e.id_ejercicio
-        WHERE pe.id_sesion = ?
-        ORDER BY pe.orden ASC
-    """, (id_sesion,))
-    ejercicios = cur.fetchall()
-    conn.close()
+def _resolver_logo(logo_path=None) -> Path | None:
+    if logo_path is not None:
+        p = Path(logo_path)
+        if p.exists():
+            return p
+    if LOGO_EQUIPO_DEFAULT.exists():
+        return LOGO_EQUIPO_DEFAULT
+    return None
 
-    doc = SimpleDocTemplate(ruta_salida, pagesize=letter, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
-    styles = getSampleStyleSheet()
-    estilo_titulo = ParagraphStyle("Titulo", parent=styles["Heading1"], textColor=colors.HexColor("#0F172A"), spaceAfter=4)
-    estilo_sub = ParagraphStyle("Sub", parent=styles["Normal"], textColor=colors.HexColor("#475569"), spaceAfter=14)
-    estilo_ej = ParagraphStyle("Ej", parent=styles["Heading3"], textColor=colors.HexColor("#1D4ED8"), spaceBefore=8, spaceAfter=2)
-    estilo_txt = ParagraphStyle("Txt", parent=styles["Normal"], fontSize=9, leading=12)
 
-    elementos = [
-        Paragraph(f"Pauta de Entrenamiento — {ses['nombre_sesion']}", estilo_titulo),
-        Paragraph(
-            f"<b>Atleta:</b> {ses['atleta_nombre']} &nbsp;|&nbsp; "
-            f"<b>Fecha:</b> {ses['fecha_programada']} &nbsp;|&nbsp; "
-            f"<b>Método:</b> {ses['metodo_aplicado']}",
-            estilo_sub
+def _construir_header_equipo(
+    styles,
+    titulo_doc: str,
+    subtitulo_doc: str = "",
+    firma_equipo: str = "C&C · Ciencia y Entrenamiento",
+    logo_path=None,
+):
+    estilo_firma = ParagraphStyle(
+        "FirmaEquipo",
+        parent=styles["Normal"],
+        fontSize=9,
+        leading=12,
+        textColor=colors.HexColor("#0F766E"),
+        spaceAfter=2,
+    )
+    estilo_titulo = ParagraphStyle(
+        "TituloDoc",
+        parent=styles["Heading1"],
+        fontSize=15,
+        leading=19,
+        textColor=colors.HexColor("#0F172A"),
+        spaceAfter=2,
+    )
+    estilo_sub = ParagraphStyle(
+        "SubDoc",
+        parent=styles["Normal"],
+        fontSize=9.5,
+        leading=13,
+        textColor=colors.HexColor("#475569"),
+    )
+
+    texto_der = [
+        Paragraph(f"<b>{firma_equipo}</b>", estilo_firma),
+        Paragraph(titulo_doc, estilo_titulo),
+    ]
+    if subtitulo_doc:
+        texto_der.append(Paragraph(subtitulo_doc, estilo_sub))
+
+    logo_real = _resolver_logo(logo_path)
+    if logo_real is not None:
+        img = RLImage(str(logo_real), width=0.75 * inch, height=0.75 * inch)
+        img.hAlign = "LEFT"
+        tabla_header = Table([[img, texto_der]], colWidths=[0.95 * inch, None])
+        tabla_header.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                    ("LINEBELOW", (0, 0), (-1, 0), 1.2, colors.HexColor("#10B981")),
+                ]
+            )
         )
+        return [tabla_header, Spacer(1, 10)]
+
+    return [
+        Paragraph(f"<b>{firma_equipo}</b>", estilo_firma),
+        Paragraph(titulo_doc, estilo_titulo),
+        Spacer(1, 8),
     ]
 
-    for ej in ejercicios:
-        elementos.append(Paragraph(f"{ej['orden']}. {ej['nombre']}", estilo_ej))
 
-        datos_tabla = [[
-            f"Series: {ej['series_plan']}",
-            f"Reps: {ej['reps_plan']}",
-            f"Intensidad: {ej['intensidad_plan']}",
-            f"Descanso: {ej['descanso_seg']} s"
-        ]]
-        tabla = Table(datos_tabla, colWidths=[110, 120, 180, 110])
-        tabla.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#E2E8F0")),
-            ("TEXTCOLOR", (0, 0), (-1, -1), colors.HexColor("#0F172A")),
-            ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, -1), 9),
-            ("PADDING", (0, 0), (-1, -1), 6),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-        ]))
-        elementos.append(tabla)
-        elementos.append(Spacer(1, 6))
+def _dibujar_pie_pagina(canvas, doc, firma_equipo: str):
+    canvas.saveState()
+    canvas.setFont("Helvetica", 8.5)
+    canvas.setFillColor(colors.HexColor("#64748B"))
 
-        ruta_img = resolver_ruta_imagen(ej["imagen_path"] or "")
-        desc_html = ""
-        if ej["ejecucion"]:
-            desc_html += f"<b>Ejecución:</b> {ej['ejecucion']}<br/>"
-        if ej["errores_frecuentes"]:
-            desc_html += f"<b>Errores a evitar:</b> {ej['errores_frecuentes']}"
-        if not desc_html:
-            desc_html = "Sin descripción técnica adicional."
+    ancho, _ = letter
+    margen_x = doc.leftMargin
+    y = 0.55 * inch
 
-        if ruta_img and os.path.isfile(ruta_img):
-            img = RLImage(ruta_img, width=110, height=80, kind="proportional")
-            fila_detalle = Table([[img, Paragraph(desc_html, estilo_txt)]], colWidths=[125, 395])
-            fila_detalle.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
-            elementos.append(fila_detalle)
-        else:
-            elementos.append(Paragraph(desc_html, estilo_txt))
+    canvas.drawString(margen_x, y, f"Firmado por {firma_equipo}")
+    canvas.drawRightString(
+        ancho - doc.rightMargin, y, f"Página {canvas.getPageNumber()}"
+    )
+    canvas.restoreState()
 
-        elementos.append(Spacer(1, 10))
 
-    doc.build(elementos)
-    return ruta_salida
+def _formatear_estado(estado_raw: str | None) -> str:
+    val = (estado_raw or "pendiente").strip().lower()
+    return "Terminada" if val == "terminada" else "Pendiente"
+
+
+def exportar_sesion_supabase_pdf(
+    salida_pdf,
+    atleta: dict,
+    plan: dict,
+    semana: int,
+    dia: str,
+    filas: list[dict],
+    firma_equipo: str = "C&C · Ciencia y Entrenamiento",
+    logo_path=None,
+):
+    """Genera un PDF en memoria (BytesIO) o archivo con logo, firma y tabla de sesiones."""
+    firma_limpia = (firma_equipo or "C&C · Ciencia y Entrenamiento").strip()
+    atleta_nombre = (atleta.get("nombre") or "Atleta").strip()
+    nombre_plan = (plan.get("nombre_plan") or "Plan").strip()
+    modelo_plan = (plan.get("modelo") or "").strip()
+
+    estados_dia = {_formatear_estado(f.get("estado")) for f in filas}
+    if len(estados_dia) == 1:
+        estado_resumen = next(iter(estados_dia))
+    elif estados_dia:
+        estado_resumen = "Mixto (Pendiente / Terminada)"
+    else:
+        estado_resumen = "Pendiente"
+
+    subtitulo = (
+        f"Plan: {nombre_plan}"
+        + (f" ({modelo_plan})" if modelo_plan else "")
+        + f" · Semana {semana} · Día: {dia} · Estado: {estado_resumen}"
+    )
+
+    doc = SimpleDocTemplate(
+        salida_pdf,
+        pagesize=letter,
+        leftMargin=0.6 * inch,
+        rightMargin=0.6 * inch,
+        topMargin=0.6 * inch,
+        bottomMargin=0.85 * inch,
+    )
+    styles = getSampleStyleSheet()
+
+    story = []
+    story.extend(
+        _construir_header_equipo(
+            styles=styles,
+            titulo_doc=f"Sesión de Entrenamiento — {atleta_nombre}",
+            subtitulo_doc=subtitulo,
+            firma_equipo=firma_limpia,
+            logo_path=logo_path,
+        )
+    )
+
+    estilo_celda = ParagraphStyle(
+        "CeldaPDF",
+        parent=styles["Normal"],
+        fontSize=8.5,
+        leading=11,
+        textColor=colors.HexColor("#0F172A"),
+    )
+    estilo_head = ParagraphStyle(
+        "HeadPDF",
+        parent=styles["Normal"],
+        fontSize=8.5,
+        leading=11,
+        textColor=colors.white,
+    )
+
+    encabezados = [
+        Paragraph("<b>Día</b>", estilo_head),
+        Paragraph("<b>Ejercicio</b>", estilo_head),
+        Paragraph("<b>Series</b>", estilo_head),
+        Paragraph("<b>Reps</b>", estilo_head),
+        Paragraph("<b>Carga</b>", estilo_head),
+        Paragraph("<b>RPE/RIR</b>", estilo_head),
+        Paragraph("<b>Estado</b>", estilo_head),
+        Paragraph("<b>Notas</b>", estilo_head),
+    ]
+
+    data = [encabezados]
+    for f in filas:
+        data.append(
+            [
+                Paragraph(str(f.get("dia") or ""), estilo_celda),
+                Paragraph(str(f.get("ejercicio") or ""), estilo_celda),
+                Paragraph(str(f.get("series") or ""), estilo_celda),
+                Paragraph(str(f.get("reps") or ""), estilo_celda),
+                Paragraph(str(f.get("carga") or "-"), estilo_celda),
+                Paragraph(str(f.get("rpe_rir") or "-"), estilo_celda),
+                Paragraph(_formatear_estado(f.get("estado")), estilo_celda),
+                Paragraph(str(f.get("notas") or "-"), estilo_celda),
+            ]
+        )
+
+    anchos = [
+        0.75 * inch,
+        1.75 * inch,
+        0.55 * inch,
+        0.55 * inch,
+        0.75 * inch,
+        0.75 * inch,
+        0.85 * inch,
+        1.15 * inch,
+    ]
+    tabla = Table(data, colWidths=anchos, repeatRows=1)
+    tabla.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+                ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+
+    story.append(tabla)
+    story.append(Spacer(1, 16))
+
+    estilo_cierre = ParagraphStyle(
+        "CierrePDF",
+        parent=styles["Normal"],
+        fontSize=9,
+        textColor=colors.HexColor("#334155"),
+    )
+    story.append(Paragraph(f"<b>Firma técnica:</b> {firma_limpia}", estilo_cierre))
+
+    def _on_page(canvas, d):
+        _dibujar_pie_pagina(canvas, d, firma_limpia)
+
+    doc.build(story, onFirstPage=_on_page, onLaterPages=_on_page)
+
+    if isinstance(salida_pdf, io.BytesIO):
+        salida_pdf.seek(0)
+    return salida_pdf
