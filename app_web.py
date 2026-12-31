@@ -680,6 +680,16 @@ with tab_exp:
                 st.session_state.pop(xlsx_name_key, None)
                 st.rerun()
 
+    claves_archivos = [
+        k for k in st.session_state.keys()
+        if k.startswith(("pdf_bytes_", "pdf_name_", "xlsx_bytes_", "xlsx_name_"))
+    ]
+    if claves_archivos:
+        if st.button("🧹 Limpiar archivos temporales de la sesión", key="btn_limpiar_archivos_exp"):
+            for k in claves_archivos:
+                st.session_state.pop(k, None)
+            st.rerun()
+
 # ==========================================
 # PESTAÑA 4: CALCULADORA 1RM (BRZYCKI)
 # ==========================================
