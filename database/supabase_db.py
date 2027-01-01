@@ -127,6 +127,7 @@ def obtener_sesiones_plan(plan_id: int):
         .select("*")
         .eq("plan_id", int(plan_id))
         .order("semana")
+        .order("orden")
         .order("id")
         .execute()
     )
@@ -225,3 +226,23 @@ def marcar_estado_sesion_dia(plan_id: int, semana: int, dia: str, estado: str):
         .eq("dia", dia)
         .execute()
     )
+
+def actualizar_ejercicio_sesion(sesion_id: int, series, reps, carga="", rpe_rir="", notas="", dia=None):
+    sb = get_supabase()
+    datos = {
+        "series": int(series),
+        "reps": str(reps).strip(),
+        "carga": str(carga).strip(),
+        "rpe_rir": str(rpe_rir).strip(),
+        "notas": str(notas).strip(),
+    }
+    if dia is not None:
+        datos["dia"] = str(dia).strip()
+    return sb.table("sesiones_plan").update(datos).eq("id", int(sesion_id)).execute()
+
+
+def intercambiar_orden_sesiones(id_a: int, orden_a: int, id_b: int, orden_b: int):
+    """Intercambia la posición de dos ejercicios dentro del mismo día."""
+    sb = get_supabase()
+    sb.table("sesiones_plan").update({"orden": int(orden_b)}).eq("id", int(id_a)).execute()
+    sb.table("sesiones_plan").update({"orden": int(orden_a)}).eq("id", int(id_b)).execute()
