@@ -293,7 +293,10 @@ with tab_perfiles:
                 if ses_sem:
                     dias = sorted({(s.get("dia") or "Sin día").strip() for s in ses_sem})
                     for dia in dias:
-                        ses_dia = [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia]
+                        ses_dia = sorted(
+                            [x for x in ses_sem if (x.get("dia") or "Sin día").strip() == dia],
+                            key=lambda x: (int(x.get("orden") or 0), int(x["id"])),
+                        )
                         estado_actual = (ses_dia[0].get("estado") or "pendiente").strip().lower() if ses_dia else "pendiente"
                         es_lista = estado_actual == "terminada"
 
@@ -309,7 +312,7 @@ with tab_perfiles:
                                 st.rerun()
 
                         # Este bucle va AL NIVEL de col_d1/col_d2, NO dentro de `with col_d2:`
-                        for s in ses_dia:
+                        for idx, s in enumerate(ses_dia):
                             sid = s["id"]
                             detalle = f"{s.get('series', '')}x{s.get('reps', '')}"
                             if s.get("carga"):
@@ -319,17 +322,45 @@ with tab_perfiles:
                             if s.get("notas"):
                                 detalle += f" · {s['notas']}"
 
-                            col_card, col_del = st.columns([8, 2])
+                            col_card, col_ord, col_edit, col_del = st.columns([6.5, 1.3, 1.0, 1.2])
                             with col_card:
                                 st.markdown(
                                     f"""
                                     <div class="pf-session-card">
-                                        <div><strong>{s.get('ejercicio', '')}</strong></div>
+                                        <div><strong>{idx + 1}. {s.get('ejercicio', '')}</strong></div>
                                         <div class="pf-session-meta">{detalle}</div>
                                     </div>
                                     """,
                                     unsafe_allow_html=True,
                                 )
+
+                            with col_ord:
+                                b_up, b_dn = st.columns(2)
+                                with b_up:
+                                    if st.button("⬆️", key=f"up_{sid}", disabled=(idx == 0), help="Subir orden"):
+                                        prev = ses_dia[idx - 1]
+                                        ord_a = int(s.get("orden") or idx + 1)
+                                        ord_b = int(prev.get("orden") or idx)
+                                        if ord_a == ord_b:
+                                            ord_a, ord_b = idx + 1, idx
+                                        sb_db.intercambiar_orden_sesiones(sid, ord_a, prev["id"], ord_b)
+                                        st.rerun()
+                                with b_dn:
+                                    if st.button("⬇️", key=f"dn_{sid}", disabled=(idx == len(ses_dia) - 1), help="Bajar orden"):
+                                        nxt = ses_dia[idx + 1]
+                                        ord_a = int(s.get("orden") or idx + 1)
+                                        ord_b = int(nxt.get("orden") or idx + 2)
+                                        if ord_a == ord_b:
+                                            ord_a, ord_b = idx + 1, idx + 2
+                                        sb_db.intercambiar_orden_sesiones(sid, ord_a, nxt["id"], ord_b)
+                                        st.rerun()
+
+                            with col_edit:
+                                edit_key = f"edit_ses_{sid}"
+                                if st.button("✏️", key=f"btn_edit_{sid}", help="Editar ejercicio"):
+                                    st.session_state[edit_key] = not st.session_state.get(edit_key, False)
+                                    st.rerun()
+
                             with col_del:
                                 confirm_key = f"confirm_del_ses_{sid}"
                                 if st.session_state.get(confirm_key):
@@ -340,10 +371,38 @@ with tab_perfiles:
                                     if st.button("Cancelar", key=f"no_del_{sid}", type="secondary"):
                                         st.session_state.pop(confirm_key, None)
                                         st.rerun()
-                                else:
-                                    if st.button("Borrar", key=f"ask_del_{sid}", type="secondary", help="Eliminar ejercicio"):
-                                        st.session_state[confirm_key] = True
-                                        st.rerun()
+                else:
+                    if st.button("Borrar", key=f"ask_del_{sid}", type="secondary", help="Eliminar ejercicio"):
+                        st.session_state[confirm_key] = True
+                        st.rerun()
+
+                # Formulario desplegable de edición inline
+                if st.session_state.get(f"edit_ses_{sid}"):
+                    with st.form(key=f"form_edit_{sid}"):
+                        ec1, ec2, ec3, ec4 = st.columns([1, 1.2, 1.4, 1.2])
+                        with ec1:
+                            n_series = st.number_input("Series", min_value=1, value=int(s.get("series") or 1))
+                        with ec2:
+                            n_reps = st.text_input("Reps", value=str(s.get("reps") or ""))
+                        with ec3:
+                            n_carga = st.text_input("Carga", value=str(s.get("carga") or ""))
+                        with ec4:
+                            n_rpe = st.text_input("RPE/RIR", value=str(s.get("rpe_rir") or ""))
+                        n_notas = st.text_input("Pausa / Notas", value=str(s.get("notas") or ""))
+
+                        fc1, fc2 = st.columns([1, 1])
+                        guardar = fc1.form_submit_button("💾 Guardar cambios", type="primary")
+                        cancelar = fc2.form_submit_button("Cancelar")
+
+                        if guardar:
+                            sb_db.actualizar_ejercicio_sesion(
+                                sid, n_series, n_reps, n_carga, n_rpe, n_notas
+                            )
+                            st.session_state.pop(f"edit_ses_{sid}", None)
+                            st.rerun()
+                        if cancelar:
+                            st.session_state.pop(f"edit_ses_{sid}", None)
+                            st.rerun()
                 else:
                     st.info(f"Sin ejercicios en la Semana {sem_ver}.")
     except Exception as e:
